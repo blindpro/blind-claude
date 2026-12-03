@@ -15,7 +15,7 @@ Claude Code is built for people who look at the terminal. It draws boxes, bullet
 
 ## Status
 
-Version 0.1.0, early and in active development. Working now:
+Version 0.2.0, early and in active development. Working now:
 
 1. Symbol cleaning of Claude's replies, and a system prompt section that asks Claude to write plainly.
 2. Speech at four levels through NVDA, or the Windows voices when NVDA is not running, with stop and repeat.
@@ -34,7 +34,7 @@ Not built yet: plain rows for other tools, notifications, and pause and resume. 
 3. The installer checks the mod, adds this folder as a plugin source, installs the mod for your Windows user, and says out loud when it is done.
 4. Start a new Claude Code session and type `/blind` to open the settings menu.
 
-The installed mod reads from this folder, so any change here applies in the next session. Running the installer again updates an existing install.
+Claude Code installs a copy of the mod, kept under its version number. Running the installer again updates an existing install, but only when the version in `plugin/.claude-plugin/plugin.json` has gone up: with the same version, Claude Code keeps the copy it already has. So raise the version before reinstalling after a change.
 
 If NVDA is running, Blind Claude speaks through it, in your NVDA voice and settings, using the NVDA controller client that comes with the mod. When NVDA is not running it uses the Windows voice. `/speak nvda` uses NVDA only, and `/speak windows` the Windows voice only.
 

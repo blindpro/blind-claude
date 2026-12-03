@@ -87,7 +87,8 @@ These work now, apart from the ones marked as planned in the commands document.
 10. `/sounds`: sound cues. `/sounds help` lists the sound commands.
 11. `/changes`: read what Claude changed in Notepad++ or Notepad. `/changes help` lists the rest.
 12. `/copyreply`: copy Claude's last reply to the clipboard. `/copyreply raw` copies it exactly as written.
-13. `/blind`: open the settings menu. Type a number and press Enter to pick a setting, then a number for its choice. 0 goes back. `/blind status` reads every setting in one list, `/blind help` lists every command, and `/blind restart` starts speech again if it has stopped.
+13. `/recap`: hear what Claude did in the last turn, in a few sentences. `/recap full` lists every step in order.
+14. `/blind`: open the settings menu. Type a number and press Enter to pick a setting, then a number for its choice. 0 goes back. `/blind status` reads every setting in one list, `/blind help` lists every command, and `/blind restart` starts speech again if it has stopped.
 
 ## Platform
 

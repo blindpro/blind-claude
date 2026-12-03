@@ -44,6 +44,11 @@ declare module 'claude-code' {
       changes: Shaped<FileChange[]>
       turn: number
       dialog: Shaped<Dialog | null>
+      // For /recap: the transcript row the last turn started after, when the
+      // last turn started, and how long it took ('' and 0 when unknown).
+      recapFrom: string
+      turnStartedAt: number
+      turnMs: number
     }
   }
 }

@@ -97,6 +97,13 @@ With `/clean off`, both show Claude Code's own panels again.
 
 Claude Code's own `/copy` still works as before.
 
+### Recap of the last turn
+
+1. `/recap`: hear what Claude did in the last turn, in a few sentences. It says how long the turn took, which files Claude read, how many searches it made, how many commands it ran and which ones failed, which files it changed, what it looked up on the web, which helper agents it started, how many questions it asked, any other tools it used, and any tool calls you refused. It ends with how long Claude's reply was. Updates to Claude's task list are left out.
+2. `/recap full`: every step of the last turn in order, numbered, with what Claude said between steps. A failed or refused step says so. A long turn is cut after 40 steps, and the recap says how many more there were.
+3. Typed while Claude is working, it recaps the turn so far, including how long it has run and which tool calls are still running.
+4. The recap is shown in the transcript and spoken at every speech level except "none".
+
 ### Permission prompts and questions
 
 1. `/blind prompts on`: permission prompts and Claude's questions in Blind Claude's dialog, with the question first and one choice per line. Default.

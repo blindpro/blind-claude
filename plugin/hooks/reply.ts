@@ -15,6 +15,16 @@ export function lastReplyOf(messages: readonly ReplyMessage[]): string {
   return ''
 }
 
+// A message the person typed while Claude was working, handed to Claude in
+// the middle of the running turn. Claude Code adds it to the conversation as
+// a queued_command attachment; background task notifications and messages
+// from other sessions come the same way but are not the person's own.
+export function isQueuedPrompt(message: { type: string; name?: string }, origin: { kind: string }, agentId?: string): boolean {
+  const isPerson = origin.kind === 'composer' || origin.kind === 'bridge'
+
+  return agentId === undefined && isPerson && message.type === 'attachment' && message.name === 'queued_command'
+}
+
 // What /copyreply puts on the clipboard: the reply with its symbols cleaned
 // the way the screen shows it, or exactly as Claude wrote it.
 export function copyText(reply: string, clean: CleanMode, isRaw: boolean): string {

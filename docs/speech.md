@@ -37,8 +37,9 @@ Best for: everyday use with speech as the main way of following along.
 Only what you need to act on. This is the default.
 
 1. Claude's final reply, spoken once the turn ends. Text Claude writes between tool calls is not spoken.
-2. Permission requests, in full, since Claude is waiting on you.
-3. Errors that stop the turn.
+2. Claude's answer to a message you sent while it was working. Claude Code hands a queued message to Claude in the middle of the running turn, at the next break between tool calls, so the answer is usually text between tool calls. The first reply text Claude writes after your queued message reaches it is spoken as it arrives. If that text is also the final reply, it is not said twice.
+3. Permission requests, in full, since Claude is waiting on you.
+4. Errors that stop the turn.
 
 Best for: using a screen reader for detail and speech for the result.
 

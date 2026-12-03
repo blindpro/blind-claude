@@ -61,7 +61,7 @@ import {
 } from './speech'
 import type { Voice } from './speech'
 import { contextText, usageText } from './usage'
-import { copyText, lastReplyOf, wordCount } from './reply'
+import { copyText, isQueuedPrompt, lastReplyOf, wordCount } from './reply'
 import { isEnvOn, windowTitle } from './title'
 import type { TitleState } from './title'
 
@@ -146,6 +146,13 @@ type Server = {
 let current: Settings = { ...DEFAULTS }
 let hasSettings = false
 let lastReply = ''
+// A message the person queued reached Claude mid-turn, and Claude has not
+// written any reply text since. At the "some" level the next reply text is
+// then spoken at once, as the answer to it.
+let isAnsweringQueued = false
+// The reply to a queued message spoken this turn, so the turn's end does
+// not say it again when it was also the final reply.
+let queuedReplySpoken = ''
 let bridge: Server | null = null
 let isWindows: boolean | null = null
 // When the speech server was started, to stop a server that cannot run
@@ -889,17 +896,29 @@ export const register: Register = on => {
     return next(e)
   }).catch(($, e, next) => next(e))
 
-  // Reply text as it arrives, at the "all" and "most" levels.
+  // Reply text as it arrives, at the "all" and "most" levels. At the "some"
+  // level, Claude's answer to a message queued while it worked is spoken as
+  // it arrives too: the queued message joins the running turn, so the answer
+  // is usually text in the middle of the turn, not its final reply.
   on('session.append', async ($, e, next) => {
     await loadSettings($)
     const appended = await next(e)
+    if (isQueuedPrompt(e.message, e.origin, e.agentId)) isAnsweringQueued = true
     const isMainReply = e.door === 'response' && e.agentId === undefined && e.message.type === 'assistant'
-    if (isMainReply && speaksReplyBlocks(current.level)) {
+    if (isMainReply) {
       const text = e.message.content
         .map(block => (block.type === 'text' && typeof block.text === 'string' ? block.text : ''))
         .join('\n')
         .trim()
-      if (text !== '') await speak($, text)
+      if (text !== '') {
+        if (speaksReplyBlocks(current.level)) {
+          await speak($, text)
+        } else if (isAnsweringQueued && speaksFinalAnswer(current.level)) {
+          await speak($, text)
+          queuedReplySpoken = text
+        }
+        isAnsweringQueued = false
+      }
     }
 
     return appended
@@ -1078,6 +1097,9 @@ export const register: Register = on => {
     const result = await next(e)
     if (e.agentId !== undefined) return result
     isTurnRunning = false
+    const queuedReply = queuedReplySpoken
+    isAnsweringQueued = false
+    queuedReplySpoken = ''
     await showTitle($, 'idle')
 
     if (e.reason === 'answer') {
@@ -1088,7 +1110,7 @@ export const register: Register = on => {
       if (changed > 0 && speaksFinalAnswer(current.level)) {
         await speak($, `Changed ${changed === 1 ? '1 file' : `${changed} files`}. Type /changes to read ${changed === 1 ? 'it' : 'them'}.`, { isRaw: true })
       }
-      if (speaksFinalAnswer(current.level)) await speak($, e.answer)
+      if (speaksFinalAnswer(current.level) && e.answer.trim() !== queuedReply) await speak($, e.answer)
       if (changed > 0 && current.changes.isAuto) await openReport($, await lastTurnChanges($), 'Blind Claude change report for the last turn.')
     } else if (e.reason === 'error') {
       await playSound($, 'error')

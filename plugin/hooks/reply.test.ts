@@ -1,6 +1,17 @@
 import { expect, test } from 'claude-code/testing'
 
-import { copyText, lastReplyOf, wordCount } from './reply'
+import { copyText, isQueuedPrompt, lastReplyOf, wordCount } from './reply'
+
+test('a queued message counts only when the person typed it, on the main loop', () => {
+  const queued = { type: 'attachment', name: 'queued_command' }
+  expect(isQueuedPrompt(queued, { kind: 'composer' })).toBe(true)
+  expect(isQueuedPrompt(queued, { kind: 'bridge' })).toBe(true)
+  expect(isQueuedPrompt(queued, { kind: 'task-notification' })).toBe(false)
+  expect(isQueuedPrompt(queued, { kind: 'peer' })).toBe(false)
+  expect(isQueuedPrompt(queued, { kind: 'composer' }, 'agent-1')).toBe(false)
+  expect(isQueuedPrompt({ type: 'attachment', name: 'nested_memory' }, { kind: 'composer' })).toBe(false)
+  expect(isQueuedPrompt({ type: 'user' }, { kind: 'composer' })).toBe(false)
+})
 
 test('the last reply is the newest assistant message with text', () => {
   const messages = [

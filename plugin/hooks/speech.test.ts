@@ -8,6 +8,7 @@ import {
   mayStartServer,
   findVoice,
   formatDuration,
+  notificationKind,
   parseVoices,
   speaksToolCall,
   spoolName,
@@ -76,4 +77,16 @@ test('says why the speech server ended', () => {
   expect(describeExit(0, '', '')).toBe('it exited without saying why')
   expect(describeExit(1, '', '')).toContain('code 1')
   expect(describeExit(null, '', '')).toBe('it was ended from outside')
+})
+
+test('only notifications that wait for the person sound the attention cue', () => {
+  for (const type of ['permission_prompt', 'worker_permission_prompt', 'elicitation_dialog', 'elicitation_url_dialog', 'agent_needs_input']) {
+    expect(notificationKind(type)).toBe('wait')
+  }
+  for (const type of ['idle_prompt', 'auth_success', 'elicitation_complete', 'elicitation_response', 'computer_use_enter', 'computer_use_exit']) {
+    expect(notificationKind(type)).toBe('quiet')
+  }
+  for (const type of ['agent_completed', 'push_notification', 'model_refusal_fallback', 'quota_auto_resume_fired', 'auth_storage_failure', 'plugin_notification', 'something_new']) {
+    expect(notificationKind(type)).toBe('say')
+  }
 })

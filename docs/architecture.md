@@ -72,6 +72,7 @@ Rewriting a row in `ui.render` only changes what is drawn. It never changes what
 2. Claude starts working. The spinner is replaced with a single line that says "Working". If sound cues are on, a short start sound plays.
 3. Claude calls a tool. At the "all" and "most" levels, Blind Claude says something like "Reading file register.ts".
 4. Claude needs permission. Blind Claude plays the attention sound and, at every level but "none", speaks the request.
+   Other notices from Claude Code are treated by what they are. One that waits for you, such as a background agent that needs input, is handled the same way. News, such as a background agent finishing, is only spoken. Notices you do not need, such as a successful login, are left silent.
 5. Claude writes its reply. The text is cleaned and drawn. The speech layer cleans it again for speech and queues it according to the speech level.
 6. The turn ends. A finish sound plays. At the "some" level the final reply is spoken now.
 

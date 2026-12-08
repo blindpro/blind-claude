@@ -43,9 +43,9 @@ The full output stays available by expanding the row, the same way as in plain C
 
 Short sounds mark important moments, so you know what happened without reading.
 
-1. Turn start: a soft click when Claude starts working.
+1. Turn start: a soft click when Claude starts working on your message. Subagents and background agents starting their own work make no sound.
 2. Turn end: a short tone when Claude is done.
-3. Attention: a distinct tone when Claude needs permission or asks a question.
+3. Attention: a distinct tone when Claude needs permission or asks a question, or another agent or an MCP server waits for your answer. It does not play for news such as a successful login.
 4. Error: a low tone when a tool fails or the turn stops with an error.
 
 Sounds can be turned off with `/sounds off` and back on with `/sounds on`. They are separate from speech, so you can have sounds with no speech or speech with no sounds.

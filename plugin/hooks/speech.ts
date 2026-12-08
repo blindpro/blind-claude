@@ -123,6 +123,35 @@ export function speaksAlerts(level: Level): boolean {
   return level !== 'none'
 }
 
+// How Blind Claude treats one of Claude Code's notifications, by its type.
+// "wait": Claude, or another agent, is stopped until the person answers, so
+// the attention sound plays, the title says waiting and the message is
+// spoken. "say": news worth hearing, such as a background agent finishing,
+// spoken with no sound and no change to the title. "quiet": nothing, as the
+// person already knows (they just logged in, or answered a server's form)
+// or it is only bookkeeping.
+export type NotificationKind = 'wait' | 'say' | 'quiet'
+
+const QUIET_NOTIFICATIONS = new Set([
+  'idle_prompt',
+  'auth_success',
+  'elicitation_complete',
+  'elicitation_response',
+  'computer_use_enter',
+  'computer_use_exit',
+])
+
+export function notificationKind(type: string): NotificationKind {
+  const name = type.trim().toLowerCase()
+  if (QUIET_NOTIFICATIONS.has(name)) return 'quiet'
+  // permission_prompt, worker_permission_prompt, elicitation_dialog,
+  // elicitation_url_dialog, agent_needs_input, and kinds added later that
+  // are named the same way.
+  if (/(_prompt|_dialog|needs_input)$/.test(name)) return 'wait'
+
+  return 'say'
+}
+
 // File name for one command in the speech server's spool folder.
 // Sorting by name must give the order the commands were sent in.
 export function spoolName(now: number, seq: number): string {

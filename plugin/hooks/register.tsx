@@ -51,6 +51,7 @@ import {
   findVoice,
   formatDuration,
   mayStartServer,
+  notificationKind,
   parseVoices,
   speaksAlerts,
   speaksFinalAnswer,
@@ -1080,21 +1081,30 @@ export const register: Register = on => {
       await showTitle($, 'working')
       await update($, turnState, n => (n ?? 0) + 1)
       await markTurnStart($)
+      // Only the main conversation: a subagent's turns start inside it, and
+      // background agents start their own while Claude is idle.
+      await playSound($, 'start')
     }
-    await playSound($, 'start')
 
     return started
   }).catch(($, e, next) => next(e))
 
-  // Permission requests and questions from Claude Code.
+  // Claude Code's notifications: permission requests and questions, and news
+  // such as a background agent finishing. Only those that wait for the person
+  // sound the attention cue and set the title to waiting (see
+  // notificationKind); the rest are only spoken, or not at all.
   on('classic.Notification', async ($, e, next) => {
     await loadSettings($)
-    if (!/idle/i.test(e.notification_type)) {
+    const kind = notificationKind(e.notification_type)
+    if (kind === 'wait') {
       await showTitle($, 'waiting')
       await playSound($, 'attention')
       // Claude Code's message only says it wants permission; the question
-      // itself is what needs hearing.
-      if (speaksAlerts(current.level)) await speak($, waitingQuestion ?? e.message, { interrupt: false, isRaw: waitingQuestion !== null })
+      // itself is what needs hearing. Another agent's request is its own.
+      const question = e.notification_type === 'permission_prompt' ? waitingQuestion : null
+      if (speaksAlerts(current.level)) await speak($, question ?? e.message, { interrupt: false, isRaw: question !== null })
+    } else if (kind === 'say' && speaksAlerts(current.level)) {
+      await speak($, e.message)
     }
 
     return next(e)

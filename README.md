@@ -15,7 +15,7 @@ Claude Code is built for people who look at the terminal. It draws boxes, bullet
 
 ## Status
 
-Version 0.2.0, early and in active development. Working now:
+Version 0.2.1, early and in active development. Working now:
 
 1. Symbol cleaning of Claude's replies, and a system prompt section that asks Claude to write plainly.
 2. Speech at four levels through NVDA, or the Windows voices when NVDA is not running, with stop and repeat.

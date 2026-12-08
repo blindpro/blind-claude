@@ -1,8 +1,9 @@
 export type Level = 'all' | 'most' | 'some' | 'none'
 
 // The moments a sound can mark. "start": Claude starts working.
-// "attention": Claude needs permission or has a question.
-export const SOUND_EVENTS = ['done', 'start', 'attention', 'error'] as const
+// "attention": Claude needs permission or has a question. "agentstart" and
+// "agentdone": a subagent or background agent starts or finishes its work.
+export const SOUND_EVENTS = ['done', 'start', 'attention', 'error', 'agentstart', 'agentdone'] as const
 export type SoundEvent = (typeof SOUND_EVENTS)[number]
 
 // "random" plays a random sound for the event; otherwise the file name to play.
@@ -57,6 +58,8 @@ export const DEFAULTS: Settings = {
     start: { isOn: true, pick: 'random' },
     attention: { isOn: true, pick: 'random' },
     error: { isOn: true, pick: 'random' },
+    agentstart: { isOn: true, pick: 'random' },
+    agentdone: { isOn: true, pick: 'random' },
   },
   changes: { editor: 'auto', view: 'text', context: 2, isAuto: false, isPreview: false, isSummaryOnly: false },
   prompts: true,

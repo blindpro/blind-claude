@@ -23,7 +23,7 @@ How each part behaves:
 
 1. Speech level, speech engine, voice and symbol cleaning: choosing returns you to the main menu. The speech engine lists 1 auto, 2 nvda and 3 windows. The system default voice is listed last, so the voice numbers match the ones `/voices` uses.
 2. Rate and volume: 1 is faster or louder, 2 is slower or quieter, and 3 goes back to normal. These stay open after each choice so you can press 1 several times and hear the change each time. Rate moves one step, volume ten.
-3. Sounds: 1 turns all sounds on or off. 2 to 5 open the done, start, attention and error events. Each event lists on, off, a random sound each time, and then every sound file for that event. Choosing a file plays it and makes it the sound for that event. Adding and removing your own sounds still uses the `/sounds add` and `/sounds remove` commands.
+3. Sounds: 1 turns all sounds on or off. 2 to 7 open the done, start, attention, error, agentstart and agentdone events. Each event lists on, off, a random sound each time, and then every sound file for that event. Choosing a file plays it and makes it the sound for that event. Adding and removing your own sounds still uses the `/sounds add` and `/sounds remove` commands.
 4. Changes: 1 opens the change report for the last turn. 2 to 7 change how reports work: opening after each turn, opening before you approve an edit, the editor, text or web page, how many unchanged lines show around a change, and what edits show in the transcript. Each choice stays on this screen so you can change several.
 5. Permission prompts and questions: 1 uses Blind Claude's dialog, 2 uses Claude Code's own.
 6. Reset asks first: 1 resets, 2 leaves everything as it is.
@@ -119,7 +119,7 @@ Claude Code's own `/copy` still works as before.
 
 ### Sounds
 
-Sounds mark four events: done, when Claude finishes; start, when Claude starts working; attention, when Claude needs permission or has a question; and error, when a turn stops with an error.
+Sounds mark six events: done, when Claude finishes; start, when Claude starts working; attention, when Claude needs permission or has a question; error, when a turn stops with an error; agentstart, when a subagent starts working; and agentdone, when a subagent finishes.
 
 1. `/sounds`: open the sounds menu.
 2. `/sounds status`: an overview of every event, whether it is on, and how many sounds it has.

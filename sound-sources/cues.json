@@ -1,0 +1,258 @@
+{
+ "out_dir": "../plugin/sounds",
+ "max_loudness": -6.0,
+ "sounds": [
+  {
+   "out": "start/start-1.wav",
+   "normalize": -18,
+   "layers": [
+    {
+     "type": "sfx",
+     "kind": "click",
+     "params": {
+      "tone": 1800
+     }
+    }
+   ],
+   "fx": [
+    {
+     "type": "lowpass",
+     "cutoff": 3500
+    }
+   ]
+  },
+  {
+   "out": "start/start-2.wav",
+   "normalize": -18,
+   "layers": [
+    {
+     "type": "drum",
+     "kind": "woodblock",
+     "vel": 0.5,
+     "params": {
+      "tune": 1300
+     }
+    }
+   ],
+   "fx": [
+    {
+     "type": "lowpass",
+     "cutoff": 3000
+    }
+   ]
+  },
+  {
+   "out": "start/start-3.wav",
+   "normalize": -18,
+   "layers": [
+    {
+     "type": "sfx",
+     "kind": "switch",
+     "params": {
+      "state": "on"
+     }
+    }
+   ],
+   "fx": [
+    {
+     "type": "lowpass",
+     "cutoff": 3000
+    }
+   ]
+  },
+  {
+   "out": "attention/attention-1.wav",
+   "normalize": -10,
+   "layers": [
+    {
+     "type": "seq",
+     "inst": "kalimba",
+     "steps": "E5:0.12@0.6 A5:0.35@0.6"
+    }
+   ],
+   "fx": [
+    {
+     "type": "reverb",
+     "mix": 0.18,
+     "size": 0.4
+    }
+   ]
+  },
+  {
+   "out": "attention/attention-2.wav",
+   "normalize": -10,
+   "layers": [
+    {
+     "type": "seq",
+     "inst": "marimba",
+     "steps": "G5:0.1@0.6 G5:0.3@0.5"
+    }
+   ],
+   "fx": [
+    {
+     "type": "reverb",
+     "mix": 0.15,
+     "size": 0.35
+    }
+   ]
+  },
+  {
+   "out": "attention/attention-3.wav",
+   "normalize": -12,
+   "layers": [
+    {
+     "type": "seq",
+     "inst": "glass",
+     "steps": "C6:0.1@0.5 E6:0.35@0.5"
+    }
+   ],
+   "fx": [
+    {
+     "type": "reverb",
+     "mix": 0.2,
+     "size": 0.4
+    }
+   ]
+  },
+  {
+   "out": "error/error-1.wav",
+   "normalize": -10,
+   "layers": [
+    {
+     "type": "seq",
+     "inst": "felt_piano",
+     "steps": "E4:0.15@0.6 C4:0.45@0.6",
+     "params": {
+      "decay": 0.8
+     }
+    }
+   ],
+   "fx": [
+    {
+     "type": "reverb",
+     "mix": 0.15,
+     "size": 0.35
+    }
+   ]
+  },
+  {
+   "out": "error/error-2.wav",
+   "normalize": -10,
+   "layers": [
+    {
+     "type": "seq",
+     "inst": "marimba",
+     "steps": "D4:0.12@0.6 A3:0.4@0.6"
+    }
+   ],
+   "fx": [
+    {
+     "type": "reverb",
+     "mix": 0.12,
+     "size": 0.3
+    }
+   ]
+  },
+  {
+   "out": "agentstart/agentstart-1.wav",
+   "normalize": -16,
+   "duration": 0.35,
+   "layers": [
+    {
+     "type": "sfx",
+     "kind": "whoosh",
+     "params": {
+      "dur": 0.25,
+      "low": 300,
+      "high": 1800,
+      "direction": "up"
+     },
+     "gain": 0.5
+    },
+    {
+     "type": "synth",
+     "inst": "kalimba",
+     "notes": "A5",
+     "dur": 0.2,
+     "vel": 0.45,
+     "at": 0.15
+    }
+   ],
+   "fx": [
+    {
+     "type": "lowpass",
+     "cutoff": 3500
+    }
+   ]
+  },
+  {
+   "out": "agentstart/agentstart-2.wav",
+   "normalize": -16,
+   "layers": [
+    {
+     "type": "seq",
+     "inst": "marimba",
+     "steps": "C5:0.07@0.45 G5:0.2@0.45"
+    }
+   ],
+   "fx": [
+    {
+     "type": "reverb",
+     "mix": 0.1,
+     "size": 0.3
+    }
+   ]
+  },
+  {
+   "out": "agentdone/agentdone-1.wav",
+   "normalize": -16,
+   "layers": [
+    {
+     "type": "sfx",
+     "kind": "card",
+     "params": {
+      "action": "deal"
+     },
+     "gain": 0.6
+    },
+    {
+     "type": "synth",
+     "inst": "kalimba",
+     "notes": "D5",
+     "dur": 0.25,
+     "vel": 0.45,
+     "at": 0.08
+    }
+   ],
+   "fx": [
+    {
+     "type": "lowpass",
+     "cutoff": 3500
+    },
+    {
+     "type": "fade",
+     "out": 0.15
+    }
+   ],
+   "duration": 0.55
+  },
+  {
+   "out": "agentdone/agentdone-2.wav",
+   "normalize": -16,
+   "layers": [
+    {
+     "type": "seq",
+     "inst": "marimba",
+     "steps": "G5:0.07@0.45 C5:0.25@0.45"
+    }
+   ],
+   "fx": [
+    {
+     "type": "reverb",
+     "mix": 0.1,
+     "size": 0.3
+    }
+   ]
+  }
+ ]
+}

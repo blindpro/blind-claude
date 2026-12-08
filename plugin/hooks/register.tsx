@@ -92,7 +92,7 @@ const HELP = [
   '/rate and a number from -10 to 10, or faster or slower: set the speed.',
   '/volume and a number from 0 to 100: set the volume.',
   '/clean on, off or words: symbol cleaning.',
-  '/sounds: sound cues for done, start, attention and error. /sounds help for details.',
+  '/sounds: sound cues for done, start, attention, error, and subagents starting and finishing. /sounds help for details.',
   '/blind: open the settings menu. Type a number and press Enter to choose; 0 goes back.',
   '/speak, /voices, /rate, /volume, /clean or /sounds on their own open that part of the menu.',
   '/blind status: current settings in one list. /blind reset: back to defaults.',
@@ -322,9 +322,19 @@ async function playFile($: Engine, file: SoundFile): Promise<void> {
   void $.audio.play({ asset: relative }).catch(() => undefined)
 }
 
+// When each event's sound last played, so several subagents starting or
+// finishing together play their sound once rather than as a pile.
+const lastPlayed = new Map<SoundEvent, number>()
+const AGENT_SOUND_GAP_MS = 600
+
 async function playSound($: Engine, event: SoundEvent): Promise<void> {
   const choice = current.soundEvents[event]
   if (!current.sounds || !choice.isOn) return
+  if (event === 'agentstart' || event === 'agentdone') {
+    const now = await $.clock.now()
+    if (now - (lastPlayed.get(event) ?? -Infinity) < AGENT_SOUND_GAP_MS) return
+    lastPlayed.set(event, now)
+  }
   const file = chooseSound(await soundFiles($, event), choice.pick, Math.random())
   if (file) await playFile($, file)
 }
@@ -1081,9 +1091,11 @@ export const register: Register = on => {
       await showTitle($, 'working')
       await update($, turnState, n => (n ?? 0) + 1)
       await markTurnStart($)
-      // Only the main conversation: a subagent's turns start inside it, and
-      // background agents start their own while Claude is idle.
+      // The start sound is the main conversation's; a subagent or background
+      // agent has its own, quieter one.
       await playSound($, 'start')
+    } else {
+      await playSound($, 'agentstart')
     }
 
     return started
@@ -1113,7 +1125,11 @@ export const register: Register = on => {
   on('turn.complete', async ($, e, next) => {
     await loadSettings($)
     const result = await next(e)
-    if (e.agentId !== undefined) return result
+    if (e.agentId !== undefined) {
+      // Interrupting Claude stops its subagents too; that needs no sound.
+      if (e.reason !== 'aborted') await playSound($, 'agentdone')
+      return result
+    }
     isTurnRunning = false
     await update($, turnMsState, () => e.durationMs)
     const queuedReply = queuedReplySpoken
@@ -1356,7 +1372,7 @@ async function soundsCommand($: Engine, e: CommandRunInput): Promise<CommandAnsw
 
   if (action === '') return { text: await showScreen($, { kind: 'sounds' }) }
   if (action === 'status') {
-    const counts = { done: 0, start: 0, attention: 0, error: 0 }
+    const counts = { done: 0, start: 0, attention: 0, error: 0, agentstart: 0, agentdone: 0 }
     for (const event of SOUND_EVENTS) counts[event] = (await soundFiles($, event)).length
     return { text: overviewText(current, counts) }
   }
@@ -1383,7 +1399,7 @@ async function soundsCommand($: Engine, e: CommandRunInput): Promise<CommandAnsw
   }
 
   if (!isSoundEvent(eventWord)) {
-    return { text: `Name an event: done, start, attention or error. For example, /sounds ${action} done. Type /sounds help for all sound commands.` }
+    return { text: `Name an event: done, start, attention, error, agentstart or agentdone. For example, /sounds ${action} done. Type /sounds help for all sound commands.` }
   }
   const event = eventWord
   const files = await soundFiles($, event)

@@ -41,7 +41,7 @@ test('lists sounds in plain sentences', () => {
 })
 
 test('overview covers every event', () => {
-  const text = overviewText(DEFAULTS, { done: 5, start: 0, attention: 1, error: 0 })
+  const text = overviewText(DEFAULTS, { done: 5, start: 0, attention: 1, error: 0, agentstart: 2, agentdone: 2 })
   expect(text).toContain('done, when Claude finishes: on, random sound, 5 sounds.')
   expect(text).toContain('start, when Claude starts working: on, random sound, no sounds yet.')
   expect(text).toContain('attention, when Claude needs permission or has a question: on, random sound, 1 sound.')

@@ -43,10 +43,16 @@ The full output stays available by expanding the row, the same way as in plain C
 
 Short sounds mark important moments, so you know what happened without reading.
 
-1. Turn start: a soft click when Claude starts working on your message. Subagents and background agents starting their own work make no sound.
+1. Turn start: a very quiet click when Claude starts working on your message.
 2. Turn end: a short tone when Claude is done.
 3. Attention: a distinct tone when Claude needs permission or asks a question, or another agent or an MCP server waits for your answer. It does not play for news such as a successful login.
-4. Error: a low tone when a tool fails or the turn stops with an error.
+4. Error: a low, falling tone when the turn stops with an error.
+5. Subagent start: a quiet rising tick when a subagent or background agent starts its work.
+6. Subagent done: a quiet falling tick when a subagent or background agent finishes. Interrupting Claude stops its subagents without this sound.
+
+When several subagents start or finish at once, their sound plays once, not once for each.
+
+Every event except done has two or three built in sounds, and one is chosen at random each time unless you pick one. The start and subagent sounds are kept much quieter than the others, since they come often. The recipe for the built in sounds is in the `sound-sources` folder, for the genny sound tool.
 
 Sounds can be turned off with `/sounds off` and back on with `/sounds on`. They are separate from speech, so you can have sounds with no speech or speech with no sounds.
 

@@ -15,12 +15,12 @@ Claude Code is built for people who look at the terminal. It draws boxes, bullet
 
 ## Status
 
-Version 0.2.1, early and in active development. Working now:
+Version 0.3.0, early and in active development. Working now:
 
 1. Symbol cleaning of Claude's replies, and a system prompt section that asks Claude to write plainly.
 2. Speech at four levels through NVDA, or the Windows voices when NVDA is not running, with stop and repeat.
 3. Listing, testing and choosing a voice, plus rate and volume.
-4. Sound cues for four events: done, start, attention and error. Five done sounds come built in, and you can add your own for any event.
+4. Sound cues for six events: done, start, attention, error, and a subagent starting or finishing. Every event has built in sounds, and you can add your own for any event.
 5. A still "Working." line in place of the animated spinner, and "Done, took 12 seconds." at the end of a turn.
 6. Edits shown in words, and `/changes` to read everything Claude changed in Notepad++ or Notepad.
 7. Permission prompts and Claude's questions in a plain dialog: the question first, one choice per line, spoken as you arrow through them, Enter to choose.

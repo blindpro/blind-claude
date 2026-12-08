@@ -11,6 +11,8 @@ export const EVENT_WORDS: Record<SoundEvent, string> = {
   start: 'when Claude starts working',
   attention: 'when Claude needs permission or has a question',
   error: 'when a turn stops with an error',
+  agentstart: 'when a subagent starts working',
+  agentdone: 'when a subagent finishes',
 }
 
 export function isSoundEvent(word: string): word is SoundEvent {
@@ -86,7 +88,7 @@ export function listText(event: SoundEvent, files: readonly SoundFile[], choice:
 }
 
 export const SOUNDS_HELP = [
-  'Sound commands. Events are done, start, attention and error.',
+  'Sound commands. Events are done, start, attention, error, agentstart and agentdone.',
   '/sounds: overview of every event.',
   '/sounds on or off: all sounds on or off.',
   '/sounds done on or off: one event on or off.',

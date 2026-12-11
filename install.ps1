@@ -100,7 +100,7 @@ if ($NoPull) {
     $scriptHash = (Get-FileHash -LiteralPath $PSCommandPath).Hash
     # Git writes progress to the error stream, which must not stop the script.
     $ErrorActionPreference = 'Continue'
-    $pull = & git -C $Root pull --ff-only 2>&1 | Out-String
+    $pull = & git -C $Root pull --ff-only 2>&1 | ForEach-Object { "$_" } | Out-String
     $pullCode = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     if ($pullCode -ne 0) {
@@ -180,7 +180,8 @@ if ($missing.Count -gt 0) {
     Fail "$($missing.Count) sounds are missing from the installed copy in $installPath."
 }
 $events = @($sounds | ForEach-Object { $_.Directory.Name } | Sort-Object -Unique)
-Write-Host "Copied $copied files. All $($sounds.Count) sounds are installed, for these events: $($events -join ', ')."
+$fileWord = if ($copied -eq 1) { 'file' } else { 'files' }
+Write-Host "Copied $copied $fileWord. All $($sounds.Count) sounds are installed, for these events: $($events -join ', ')."
 
 # Claude Code's own window title flips a spinning symbol every second while
 # Claude works. With this setting it leaves the title alone, and Blind

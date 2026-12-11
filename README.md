@@ -31,10 +31,10 @@ Not built yet: plain rows for other tools, notifications, and pause and resume. 
 
 1. Install Claude Code first.
 2. In this folder, double click `install.cmd`, or run `.\install.ps1` in PowerShell.
-3. The installer checks the mod, adds this folder as a plugin source, installs the mod for your Windows user, and says out loud when it is done.
+3. The installer gets the latest version with `git pull` when this folder is a git checkout, checks the mod, adds this folder as a plugin source, installs the mod for your Windows user, copies every sound into the installed copy, and says out loud when it is done. Add `-NoPull` to install the folder as it is.
 4. Start a new Claude Code session and type `/blind` to open the settings menu.
 
-Claude Code installs a copy of the mod, kept under its version number. Running the installer again updates an existing install, but only when the version in `plugin/.claude-plugin/plugin.json` has gone up: with the same version, Claude Code keeps the copy it already has. So raise the version before reinstalling after a change.
+Claude Code installs a copy of the mod, kept under its version number. With the same version, Claude Code keeps the copy it already has, so the installer copies any new or changed files, sounds included, into that copy itself. Running the installer again therefore pulls and applies updates even when the version has not gone up.
 
 If NVDA is running, Blind Claude speaks through it, in your NVDA voice and settings, using the NVDA controller client that comes with the mod. When NVDA is not running it uses the Windows voice. `/speak nvda` uses NVDA only, and `/speak windows` the Windows voice only.
 

@@ -63,8 +63,8 @@ import {
 import type { Voice } from './speech'
 import { contextText, usageText } from './usage'
 import { copyText, isQueuedPrompt, lastReplyOf, wordCount } from './reply'
-import { lastTurnOf, recapText } from './recap'
-import type { RecapMessage } from './recap'
+import { lastTurnOf, progressFallback, progressPrompt } from './progress'
+import type { TurnMessage } from './progress'
 import { isEnvOn, windowTitle } from './title'
 import type { TitleState } from './title'
 
@@ -100,7 +100,7 @@ const HELP = [
   '/usage and /context are answered in plain sentences while symbol cleaning is on.',
   '/changes: open what Claude changed in the last turn in Notepad++ or Notepad. /changes help for more.',
   "/copyreply: copy Claude's last reply to the clipboard, symbols cleaned. /copyreply raw: exactly as Claude wrote it.",
-  '/recap: what Claude did in the last turn, in a few sentences. /recap full: every step in order.',
+  '/progress: ask Claude how things are going right now. It answers out loud and keeps working.',
   "/blind prompts on or off: permission prompts and Claude's questions in Blind Claude's dialog, or Claude Code's own.",
 ].join('\n')
 
@@ -129,7 +129,7 @@ const DIALOG_PANE = 'blind-dialog'
 const changesState = atom({ plugin: 'blind-claude', key: 'changes' } as const, [] as FileChange[], { shape: 'changes-1' })
 const turnState = atom({ plugin: 'blind-claude', key: 'turn' } as const, 0)
 const dialogState = atom({ plugin: 'blind-claude', key: 'dialog' } as const, null as Dialog | null, { shape: 'dialog-1' })
-const recapFromState = atom({ plugin: 'blind-claude', key: 'recapFrom' } as const, '')
+const turnFromState = atom({ plugin: 'blind-claude', key: 'turnFrom' } as const, '')
 const turnStartedAtState = atom({ plugin: 'blind-claude', key: 'turnStartedAt' } as const, 0)
 const turnMsState = atom({ plugin: 'blind-claude', key: 'turnMs' } as const, 0)
 
@@ -807,7 +807,7 @@ export const register: Register = on => {
       { name: 'blind', description: 'Blind Claude: open the settings menu, show status or help, reset, or restart speech', argumentHint: '[help|status|reset|restart|prompts on|prompts off]' },
       { name: 'changes', description: 'Blind Claude: read what Claude changed, in Notepad++ or Notepad', argumentHint: '[help|session|<number>|open <number>|git|preview|auto|before|editor|view|context|rows]' },
       { name: 'copyreply', description: "Blind Claude: copy Claude's last reply to the clipboard", argumentHint: '[raw]' },
-      { name: 'recap', description: 'Blind Claude: hear what Claude did in the last turn', argumentHint: '[full]' },
+      { name: 'progress', description: 'Blind Claude: ask Claude how things are going right now, and hear the answer' },
     ]
     // Claude Code refuses a name one of its own commands uses, and some exist
     // only in interactive sessions. One refusal must not stop the others.
@@ -1168,7 +1168,7 @@ export const register: Register = on => {
   on('command.run', { command: 'changes' }, async ($, e) => deliver($, await changesCommand($, e))).catch($ => failed($))
   on('command.run', { command: 'blind' }, async ($, e) => deliver($, await blindCommand($, e))).catch($ => failed($))
   on('command.run', { command: 'copyreply' }, async ($, e) => deliver($, await copyReplyCommand($, e))).catch($ => failed($))
-  on('command.run', { command: 'recap' }, async ($, e) => deliver($, await recapCommand($, e))).catch($ => failed($))
+  on('command.run', { command: 'progress' }, async $ => deliver($, await progressCommand($))).catch($ => failed($))
 }
 
 // Claude's last reply, from the transcript so it is found after a reload of
@@ -1199,7 +1199,7 @@ async function copyReplyCommand($: Engine, e: CommandRunInput): Promise<CommandA
   return { text: message }
 }
 
-// Notes where a turn starts in the transcript, so /recap reads only its rows.
+// Notes where a turn starts in the transcript, so /progress reads only its rows.
 // The newest row is the prompt that started it, or the row just before it;
 // either way the rows after it are the turn's.
 async function markTurnStart($: Engine): Promise<void> {
@@ -1211,15 +1211,15 @@ async function markTurnStart($: Engine): Promise<void> {
     const newest = await $.session.messages({ last: 1 })
     if (Array.isArray(newest)) from = newest.at(-1)?.uuid ?? ''
   } catch (error) {
-    $.ui.log(`Blind Claude could not mark the turn for /recap: ${String(error)}`, { to: 'debug' })
+    $.ui.log(`Blind Claude could not mark the turn for /progress: ${String(error)}`, { to: 'debug' })
   }
-  await update($, recapFromState, () => from)
+  await update($, turnFromState, () => from)
 }
 
 // The rows of the last turn, from the mark its start left, or worked out
 // from the whole transcript when there is no mark or it is gone.
-async function lastTurnMessages($: Engine): Promise<RecapMessage[]> {
-  const from = (await read($, recapFromState)) ?? ''
+async function lastTurnMessages($: Engine): Promise<TurnMessage[]> {
+  const from = (await read($, turnFromState)) ?? ''
   if (from !== '') {
     const rows = await $.session.messages({ after: from })
     if (Array.isArray(rows)) return rows
@@ -1229,23 +1229,56 @@ async function lastTurnMessages($: Engine): Promise<RecapMessage[]> {
   return Array.isArray(all) ? lastTurnOf(all) : []
 }
 
-async function recapCommand($: Engine, e: CommandRunInput): Promise<CommandAnswer> {
+// How long Claude gets to say how things are going before the plain facts
+// are read out instead.
+const PROGRESS_WAIT_MS = 45_000
+
+// Puts `prompt` to Claude beside the conversation: nothing is added to it,
+// and a running turn carries on. Before the first turn has ended there may be
+// no conversation to ask from, so a small model answers from the steps alone.
+// No effort is named, as another level than the session's can cost a resend
+// of the whole conversation; the prompt asks for haste instead.
+// Null when neither answered.
+async function askOnTheSide($: Engine, prompt: string): Promise<string | null> {
+  const stop = new AbortController()
+  try {
+    const asked = $.model.fork({ prompt }, { signal: stop.signal })
+    let reply = await Promise.race([asked, $.clock.sleep(PROGRESS_WAIT_MS).then(() => null)])
+    if (reply === null) {
+      stop.abort()
+      return null
+    }
+    if (!reply.isAnswered && reply.reason === 'nothing-to-fork') {
+      reply = await $.model.complete({ model: 'haiku', prompt, maxTokens: 400, timeoutMs: PROGRESS_WAIT_MS })
+    }
+    if (reply.isAnswered && reply.text.trim() !== '') return reply.text.trim()
+    $.ui.log(`Blind Claude got no answer for /progress: ${reply.isAnswered ? 'empty' : reply.reason}`, { to: 'debug' })
+  } catch (error) {
+    $.ui.log(`Blind Claude could not ask Claude for /progress: ${String(error)}`, { to: 'debug' })
+  }
+
+  return null
+}
+
+async function progressCommand($: Engine): Promise<CommandAnswer> {
   await loadSettings($)
-  const [choice] = word(e.args)
-  if (choice !== '' && choice !== 'full') return { text: 'Use /recap for a short summary of the last turn, or /recap full for every step in order.' }
-  let messages: RecapMessage[]
+  let messages: TurnMessage[]
   try {
     messages = await lastTurnMessages($)
   } catch (error) {
     $.ui.log(`Blind Claude could not read the transcript: ${String(error)}`, { to: 'debug' })
-    return { text: 'Could not read the transcript, so there is no recap.' }
+    return { text: 'Could not read the transcript, so there is no progress to tell.' }
   }
-  if (!messages.some(m => m.role === 'assistant')) return { text: 'Claude has not worked on anything yet, so there is nothing to recap.' }
+  if (!isTurnRunning && !messages.some(m => m.role === 'assistant')) return { text: 'Claude has not worked on anything yet.' }
+  const isSpoken = current.level !== 'none'
+  if (isSpoken) await speak($, 'Asking Claude.', { interrupt: true, isRaw: true })
   const startedAt = (await read($, turnStartedAtState)) ?? 0
   const turnMs = (await read($, turnMsState)) ?? 0
   const durationMs = isTurnRunning ? (startedAt > 0 ? (await $.clock.now()) - startedAt : undefined) : turnMs > 0 ? turnMs : undefined
-  const text = recapText(messages, { isRunning: isTurnRunning, durationMs, isFull: choice === 'full' })
-  if (current.level !== 'none') await speak($, text, { interrupt: true })
+  const options = { isRunning: isTurnRunning, durationMs }
+  const answer = await askOnTheSide($, progressPrompt(messages, options))
+  const text = answer === null ? `Claude could not be asked just now. ${progressFallback(messages, options)}` : cleanForDisplay(answer, 'on')
+  if (isSpoken) await speak($, text, { interrupt: true })
 
   return { text }
 }

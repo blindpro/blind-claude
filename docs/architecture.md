@@ -55,7 +55,7 @@ Rewriting a row in `ui.render` only changes what is drawn. It never changes what
 
 1. `session.start`: registers the slash commands and loads saved settings.
 2. `command.run`: answers `/speak`, `/voices`, `/rate`, `/volume`, `/clean`, `/sounds` and `/blind`. Each one typed on its own opens its part of the settings menu. It also answers the built in `/usage` and `/context` in plain sentences, from `$.session.usage`, since Claude Code draws those as panels the cleaner never sees. The sentences are built in `plugin/hooks/usage.ts`.
-3. `/recap` reads the last turn from `$.session.messages()`, starting after the row `turn.start` marked in `$.state`, and `plugin/hooks/recap.ts` turns its tool calls into sentences.
+3. `/progress` reads the turn from `$.session.messages()`, starting after the row `turn.start` marked in `$.state`. `plugin/hooks/progress.ts` turns its tool calls into sentences and builds the question, and `$.model.fork` puts it to Claude beside the conversation, so nothing is added to it and the running turn carries on. Before the first turn has ended there may be nothing to fork, so `$.model.complete` asks a small model with the same steps.
 4. `plugin/hooks/menu.ts`: the settings menu screens and what each number does there, with no engine calls, so it is easy to test.
 5. `$.store`: keeps settings between sessions.
 6. `userConfig` in the manifest: exposes the main settings in the Claude Code config menu as well.
@@ -81,7 +81,7 @@ Rewriting a row in `ui.render` only changes what is drawn. It never changes what
 Text is cleaned twice, for two different readers.
 
 1. Display cleaning is for the screen and the screen reader. It keeps code blocks exactly as they are and keeps paths and commands readable.
-2. Speech cleaning is for the voice. It goes further: code blocks become a short description such as "Code block, Python, 14 lines", long paths are shortened to the file name, and web addresses are reduced to their site name.
+2. Speech cleaning is for the voice. It goes further: code blocks are read exactly as written, long paths are shortened to the file name, and web addresses are reduced to their site name.
 
 Both use the same rules from `clean.ts`, with speech adding extra steps on top. See the clean output document for the full list.
 

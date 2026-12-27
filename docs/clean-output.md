@@ -77,9 +77,9 @@ Larger edits show only the summary. The full rules, and the change report that o
 
 ## Speech cleaning
 
-Speech goes further than display, because hearing code read out character by character is slow. On top of everything above, speech cleaning:
+Speech goes further than display, because a long path or web address is slow to listen to. On top of everything above, speech cleaning:
 
-1. Replaces a code block with "Code block, Python, 14 lines." The full code is still on screen.
+1. Reads the real code in a code block, exactly as written, without the fence lines around it. How much of its punctuation you hear follows the punctuation level set in NVDA, or the Windows voice.
 2. Shortens file paths to the file name, unless two files share a name.
 3. Shortens web addresses to the site name, for example "link to github.com".
 4. Reads common abbreviations as words where a voice would stumble, such as "e.g." as "for example".

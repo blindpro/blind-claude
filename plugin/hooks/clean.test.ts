@@ -59,8 +59,10 @@ test('words mode names common emoji', () => {
   expect(cleanForDisplay('Shipped \u{1F680}', 'words')).toBe('Shipped rocket')
 })
 
-test('speech describes code blocks instead of reading them', () => {
-  expect(cleanForSpeech('Here:\n```python\na = 1\nb = 2\n```\nDone.')).toBe('Here:\nCode block, python, 2 lines.\nDone.')
+test('speech reads the real code in a code block, symbols and all', () => {
+  expect(cleanForSpeech('Here:\n```python\na = 1\nb = 2\n```\nDone.')).toBe('Here:\na = 1\nb = 2\nDone.')
+  const code = 'if (a[0] !== b_c) {\n  run(`x`, ...rest) // e.g. C:\\src\\a.ts\n}'
+  expect(cleanForSpeech('**Run** this:\n\n```ts\n' + code + '\n```')).toBe('Run this:\n' + code)
 })
 
 test('speech shortens paths and links', () => {

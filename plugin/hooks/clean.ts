@@ -236,14 +236,6 @@ function fenceBack(seg: Segment): string {
   return '```' + seg.lang + '\n' + seg.text + '\n```'
 }
 
-function describeCode(seg: Segment): string {
-  const count = seg.text === '' ? 0 : seg.text.split('\n').length
-  const lines = count === 1 ? '1 line' : `${count} lines`
-  const lang = seg.lang ? `${seg.lang}, ` : ''
-
-  return `Code block, ${lang}${lines}.`
-}
-
 const ABBREVIATIONS: readonly [RegExp, string][] = [
   [/\be\.g\.,?/gi, 'for example,'],
   [/\bi\.e\.,?/gi, 'that is,'],
@@ -258,21 +250,24 @@ function speakPaths(text: string): string {
     .replace(/(?:[A-Za-z]:[\\/])?(?:[\w.@~-]+[\\/])+([\w@-][\w.@-]*\.\w+)/g, '$1')
 }
 
-// Cleans text for the voice. Goes further than display: code blocks are
-// described instead of read, paths become file names, links become site names.
+// Cleans text for the voice. Goes further than display: paths become file
+// names and links become site names. Code blocks are read exactly as written,
+// without their fences; how much punctuation is heard is the voice's setting.
 export function cleanForSpeech(text: string): string {
-  const spoken = splitFences(text)
-    .map(seg => {
-      if (seg.kind === 'code') return describeCode(seg)
-      let prose = cleanProse(seg.text, 'words')
-      prose = prose.replace(/`([^`\n]+)`/g, '$1')
-      prose = speakPaths(prose)
-      for (const [pattern, word] of ABBREVIATIONS) prose = prose.replace(pattern, word)
-      return prose.replace(/^(\s*)- /gm, '$1')
-    })
+  return splitFences(text)
+    .map(seg => (seg.kind === 'code' ? seg.text.replace(/^\n+|\s+$/g, '') : proseForSpeech(seg.text)))
+    .filter(part => part.trim() !== '')
     .join('\n')
+}
 
-  return spoken
+function proseForSpeech(text: string): string {
+  let prose = cleanProse(text, 'words')
+  prose = prose.replace(/`([^`\n]+)`/g, '$1')
+  prose = speakPaths(prose)
+  for (const [pattern, word] of ABBREVIATIONS) prose = prose.replace(pattern, word)
+
+  return prose
+    .replace(/^(\s*)- /gm, '$1')
     .replace(/([!?.,;:])\1+/g, '$1')
     .replace(/[*_#|`~<>{}[\]\\^]+/g, ' ')
     .replace(/[ \t]{2,}/g, ' ')

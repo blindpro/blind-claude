@@ -163,6 +163,7 @@ $edgeChecked = [DateTime]::MinValue
 $edgeVoice = 'en-US-AriaNeural'
 $edgeRate = 0
 $edgeVolume = 100
+$edgeGain = 0.5
 $edgeDir = Join-Path $Spool 'edge'
 $edgeItems = New-Object System.Collections.ArrayList
 $edgeSeq = 0
@@ -279,7 +280,9 @@ function Start-EdgePlayback($item) {
         $script:edgePlayer = New-Object System.Windows.Media.MediaPlayer
     }
     $script:edgePlayer.Open([Uri]$item.file)
-    $script:edgePlayer.Volume = $script:edgeVolume / 100.0
+    # The Edge voice's files are louder than the Windows voice at the same
+    # setting, so they play at a part of the volume asked for.
+    $script:edgePlayer.Volume = ($script:edgeVolume / 100.0) * $script:edgeGain
     $script:edgePlayer.Play()
     $script:edgePlaying = $item
     $script:edgePlayStarted = Get-Date

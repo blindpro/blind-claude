@@ -905,18 +905,26 @@ export const register: Register = on => {
       { name: 'volume', description: 'Blind Claude: set the speech volume', argumentHint: '[0 to 100]' },
       { name: 'clean', description: 'Blind Claude: turn symbol cleaning on, off, or words', argumentHint: '[on|off|words]' },
       { name: 'sounds', description: 'Blind Claude: list, play, pick, add and remove sound cues', argumentHint: '[help|status|on|off|list|play|pick|add|remove|folder]' },
-      { name: 'blind', description: 'Blind Claude: open the settings menu, show status or help, reset, or restart speech', argumentHint: '[help|status|reset|restart|prompts on|prompts off]' },
+      { name: 'blind', description: 'Blind Claude: open the settings menu, show status or help, reset, or restart speech', argumentHint: '[help|status|reset|restart|prompts on|prompts off]', aliases: ['blindclaude', 'blind-claude'] },
       { name: 'changes', description: 'Blind Claude: read what Claude changed, in Notepad++ or Notepad', argumentHint: '[help|session|<number>|open <number>|git|preview|auto|before|editor|view|context|rows]' },
       { name: 'copyreply', description: "Blind Claude: copy Claude's last reply to the clipboard", argumentHint: '[raw]' },
       { name: 'progress', description: 'Blind Claude: ask Claude how things are going right now, and hear the answer' },
     ]
     // Claude Code refuses a name one of its own commands uses, and some exist
     // only in interactive sessions. One refusal must not stop the others.
+    // A taken alias refuses the whole command, so then it is added again
+    // under its own name alone.
     for (const command of commands) {
+      const { aliases, ...plain } = { aliases: undefined, ...command }
       try {
         await $.command.register({ ...command, immediate: true })
       } catch (error) {
-        $.ui.log(`Blind Claude could not add /${command.name}: ${String(error)}`)
+        try {
+          if (aliases === undefined) throw error
+          await $.command.register({ ...plain, immediate: true })
+        } catch (again) {
+          $.ui.log(`Blind Claude could not add /${command.name}: ${String(again)}`)
+        }
       }
     }
 

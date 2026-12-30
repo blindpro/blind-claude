@@ -51,7 +51,7 @@ Every Blind Claude command, and `/usage` and `/context`, works while Claude is i
 
 ### Overview
 
-1. `/blind`: open the settings menu.
+1. `/blind`: open the settings menu. `/blindclaude` and `/blind-claude` do the same.
 2. `/blind status`: print and speak a summary of all current settings, including which speech engine is in use.
 3. `/blind help`: list every command with a one line description.
 4. `/blind reset`: put every setting back to its default.

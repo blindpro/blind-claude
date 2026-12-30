@@ -1,7 +1,7 @@
 // Pure helpers for speech: what to say about tools, and which events each
 // speech level speaks. No engine calls here; register.tsx does the talking.
 
-import type { Level } from './settings'
+import type { EdgeMode, Level, UpdateMode } from './settings'
 
 // Tools that change something or reach outside. At the "most" level only
 // these are announced; reads and searches are left out to keep it short.
@@ -116,6 +116,81 @@ export function speaksReplyBlocks(level: Level): boolean {
 // "some" speaks the final answer once the turn ends.
 export function speaksFinalAnswer(level: Level): boolean {
   return level === 'some'
+}
+
+// What is spoken beside the reply. "extra": a task update, the /progress
+// answer or the answer to a queued message. "always": a sample of the Edge
+// voice, spoken in it whatever the setting.
+export type SpeechKind = 'extra' | 'always'
+
+// Whether a piece of speech goes to the Edge voice.
+export function usesEdge(mode: EdgeMode, kind: SpeechKind | undefined): boolean {
+  if (kind === 'always' || mode === 'all') return true
+
+  return mode === 'extras' && kind === 'extra'
+}
+
+// The summaries of Claude's thinking are spoken at every level but "none".
+export function speaksSummaries(level: Level, updates: UpdateMode): boolean {
+  return updates !== 'off' && level !== 'none'
+}
+
+// What Claude writes between tool calls is spoken as a task update only at
+// the "some" level: "all" and "most" speak it already, as reply text.
+export function speaksNotes(level: Level, updates: UpdateMode): boolean {
+  return updates === 'notes' && level === 'some'
+}
+
+// The text of the thinking in one reply row. Claude Code mostly hands over
+// thinking with no text; what text there is, is a short summary of it.
+export function thoughtText(content: readonly { type: string; [field: string]: unknown }[]): string {
+  return content
+    .map(block => (block.type === 'thinking' && typeof block.thinking === 'string' ? block.thinking.trim() : ''))
+    .filter(text => text !== '')
+    .join('\n')
+}
+
+function sentences(text: string): string[] {
+  return text
+    .split(/(?<=[.!?:])\s+|\n+/)
+    .map(part => part.trim())
+    .filter(part => part !== '')
+}
+
+// A task update cut to its first sentences, so it never holds up the reply.
+export function shortUpdate(text: string, max = 400): string {
+  let out = ''
+  for (const sentence of sentences(text)) {
+    if (out !== '' && out.length + 1 + sentence.length > max) break
+    out = out === '' ? sentence : `${out} ${sentence}`
+  }
+  if (out.length <= max) return out
+  const cut = out.slice(0, max)
+  const space = cut.lastIndexOf(' ')
+
+  return `${space > max / 2 ? cut.slice(0, space) : cut}.`
+}
+
+// Text for the Edge voice in pieces of whole sentences. Each piece is made
+// into sound by itself, so the first is one sentence and starts soon, and
+// the next is made while it plays.
+export function speechChunks(text: string, max = 300): string[] {
+  const chunks: string[] = []
+  for (const sentence of sentences(text)) {
+    const last = chunks.length - 1
+    if (last >= 1 && chunks[last]!.length + 1 + sentence.length <= max) chunks[last] = `${chunks[last]} ${sentence}`
+    else chunks.push(sentence)
+  }
+
+  return chunks
+}
+
+// The Edge voices in the language of the one in use, such as every English
+// one: there are hundreds in all, too many for a numbered list.
+export function sameLanguage(voices: readonly Voice[], current: string): Voice[] {
+  const language = current.split('-')[0]!.toLowerCase()
+
+  return voices.filter(voice => voice.name.split('-')[0]!.toLowerCase() === language)
 }
 
 // Errors and permission requests are spoken at every level but "none".

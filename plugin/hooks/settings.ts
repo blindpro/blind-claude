@@ -13,6 +13,16 @@ export type CleanMode = 'on' | 'off' | 'words'
 // Who speaks. "auto": NVDA while it runs, else the Windows voices.
 export type SpeechEngine = 'auto' | 'nvda' | 'windows'
 
+// What Microsoft's online Edge voice speaks. "extras": task updates, the
+// /progress answer and answers to queued messages, so they sound different
+// from the reply. "all": everything, with nothing sent to the engine above.
+export type EdgeMode = 'off' | 'extras' | 'all'
+
+// What is spoken about the work while Claude does it. "summaries": the short
+// summaries of Claude's thinking, when Claude Code has them. "notes": those,
+// and what Claude writes between tool calls.
+export type UpdateMode = 'off' | 'summaries' | 'notes'
+
 // The change report: which editor opens it, as text or a web page, how
 // many unchanged lines are shown around a change, whether it opens by
 // itself after a turn or before an edit is approved, and whether edits in
@@ -33,6 +43,9 @@ export type Settings = {
   voice: string | null
   rate: number
   volume: number
+  edge: EdgeMode
+  edgeVoice: string
+  updates: UpdateMode
   clean: CleanMode
   sounds: boolean
   soundEvents: Record<SoundEvent, SoundChoice>
@@ -44,6 +57,13 @@ export type Settings = {
 export const LEVELS: readonly Level[] = ['all', 'most', 'some', 'none']
 export const CLEAN_MODES: readonly CleanMode[] = ['on', 'off', 'words']
 export const ENGINES: readonly SpeechEngine[] = ['auto', 'nvda', 'windows']
+export const EDGE_MODES: readonly EdgeMode[] = ['off', 'extras', 'all']
+export const UPDATE_MODES: readonly UpdateMode[] = ['off', 'summaries', 'notes']
+
+// An Edge voice is named by language, country and name, such as en-US-AriaNeural.
+export function isEdgeVoiceName(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9-]{3,80}$/.test(value)
+}
 
 export const DEFAULTS: Settings = {
   level: 'some',
@@ -51,6 +71,9 @@ export const DEFAULTS: Settings = {
   voice: null,
   rate: 0,
   volume: 100,
+  edge: 'off',
+  edgeVoice: 'en-US-AriaNeural',
+  updates: 'off',
   clean: 'on',
   sounds: true,
   soundEvents: {
@@ -77,6 +100,9 @@ export function sanitize(value: unknown): Partial<Settings> {
   if (typeof v.voice === 'string' || v.voice === null) out.voice = v.voice as string | null
   if (typeof v.rate === 'number') out.rate = clamp(v.rate, -10, 10)
   if (typeof v.volume === 'number') out.volume = clamp(v.volume, 0, 100)
+  if (EDGE_MODES.includes(v.edge as EdgeMode)) out.edge = v.edge as EdgeMode
+  if (isEdgeVoiceName(v.edgeVoice)) out.edgeVoice = v.edgeVoice
+  if (UPDATE_MODES.includes(v.updates as UpdateMode)) out.updates = v.updates as UpdateMode
   if (CLEAN_MODES.includes(v.clean as CleanMode)) out.clean = v.clean as CleanMode
   if (typeof v.sounds === 'boolean') out.sounds = v.sounds
   if (typeof v.soundEvents === 'object' && v.soundEvents !== null) {
@@ -121,6 +147,8 @@ export function describeSettings(s: Settings): string {
     `Voice: ${s.voice ?? 'system default'}.`,
     `Rate: ${s.rate}.`,
     `Volume: ${s.volume}.`,
+    `Edge voice: ${s.edge === 'off' ? 'off' : `${s.edge}, ${s.edgeVoice}`}.`,
+    `Task updates: ${s.updates}.`,
     `Symbol cleaning: ${s.clean}.`,
     `Sounds: ${s.sounds ? 'on' : 'off'}.`,
     `Change reports: ${editorName(s.changes.editor)}, ${s.changes.view === 'browser' ? 'as a web page' : 'as text'}, ${s.changes.isAuto ? 'opened after each turn' : 'opened with /changes'}.`,

@@ -197,4 +197,11 @@ try {
     Write-Host "Could not change your Claude Code settings: $($_.Exception.Message). The mod works without it, but the window title stays Claude Code's own."
 }
 
+# The online Edge voice is optional, and off until chosen with /speak edge.
+if (Get-Command edge-tts -ErrorAction SilentlyContinue) {
+    Write-Host 'The edge-tts program is installed, so the optional Edge voice can be used. Type /speak edge in Claude Code to set it up.'
+} else {
+    Write-Host 'Optional: the online Edge voice needs the edge-tts program. To use it, install Python, then run: pip install edge-tts'
+}
+
 Say "Blind Claude is $verb. Start a new Claude Code session, then type slash blind to hear your settings."

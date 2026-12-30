@@ -49,6 +49,21 @@ Nothing is spoken. Sound cues still play unless they are turned off separately.
 
 Best for: relying fully on a screen reader.
 
+## Task updates
+
+At the "some" level you hear nothing between sending a message and the final reply. Task updates fill that gap with a short note when Claude moves on to a new piece of work, such as "All tests pass, so I'm committing now". They are off by default. Change them with `/speak updates` followed by one of these, or with item 11 of the `/blind` menu.
+
+1. `off`: no task updates.
+2. `summaries`: the short summaries of Claude's thinking. Claude Code does not hand over Claude's full thinking. Most of it arrives with no text at all; now and then it arrives as a summary of one or two sentences, usually as Claude starts on something new. Those summaries are spoken. Some turns have several, some have none.
+3. `notes`: the summaries, and what Claude writes between tool calls, such as "Now I'll run the tests". These are far more frequent.
+
+How they behave:
+
+1. Each update is cut to its first few sentences, so it never holds up the reply.
+2. Only the main conversation's updates are spoken, not those of helper agents.
+3. At the "all" and "most" levels, what Claude writes between tool calls is already spoken as reply text, so notes add nothing there. Summaries are spoken at every level but "none".
+4. A permission request or a question from Claude cuts off an update in the Edge voice, since Claude is waiting on you.
+
 ## Controlling speech
 
 1. `/speak stop`: stop speaking right now and clear anything queued.
@@ -87,6 +102,27 @@ The library is in the mod's `plugin/lib/nvda` folder, one copy for each processo
 
 Sound cues still play through Windows, not NVDA.
 
+### Windows: the Edge voice
+
+The Edge voice is one of Microsoft's online voices, the ones the Edge browser reads web pages with. It sounds more natural than the Windows voices. It is off by default. Change it with `/speak edge` followed by one of these, or with item 10 of the `/blind` menu.
+
+1. `off`: the Edge voice is not used.
+2. `extras`: the Edge voice speaks task updates, the `/progress` answer and answers to messages you queued while Claude worked. Everything else, the reply included, stays with NVDA or the Windows voice. You can then tell an update from the reply by its voice.
+3. `all`: the Edge voice speaks everything Blind Claude says, and nothing is sent to NVDA or the Windows voice.
+
+What to know before turning it on:
+
+1. It is an online service. Everything the Edge voice speaks is sent to Microsoft to be made into sound. With `extras` that is the task updates and `/progress` answers; with `all` it is every reply.
+2. It needs the edge-tts program, which needs Python. Install it with `pip install edge-tts`. Blind Claude notices within half a minute once it is installed. `/blind status` says whether it was found.
+3. It is not an official service for other programs, so Microsoft can change it without notice. If the Edge voice cannot speak, because there is no network, edge-tts is missing or the service changed, the text is spoken by the usual engine instead, and stays there for the next minute before the Edge voice is tried again. The transcript says so once.
+4. Speech starts about a second after it is asked for, as the sound is fetched first. Long text is fetched a few sentences at a time, the next piece while the one before plays. This makes `all` slow for menus.
+5. NVDA's Control key does not stop it, as it is not NVDA speaking. `/speak stop` and sending a new message do.
+6. With `all`, Blind Claude sends nothing to NVDA, but NVDA may still read new text in the terminal by itself. That is NVDA's own reading of the screen. If the two talk over each other, use `extras`, or turn down what NVDA reads in the terminal.
+
+Choosing the voice: `/speak edge voice` lists the Edge voices in the language of the one in use, numbered. `/speak edge voice` and a name or part of one, such as `/speak edge voice ryan`, chooses one in any language and speaks a sample. The default is en-US-AriaNeural. `/rate` and `/volume` apply to the Edge voice as well: each step of rate is ten percent faster or slower, down to half speed and up to double.
+
+When speech for NVDA or the Windows voice arrives while the Edge voice is still speaking, it waits its turn, so the two do not talk over each other. With NVDA there is one limit: NVDA does not say when it has finished, so Edge speech that follows NVDA speech can start before NVDA is done.
+
 ### Windows: SAPI through PowerShell
 
 Windows ships with speech voices that can be reached from PowerShell through the `System.Speech` library. Blind Claude runs a small, long running PowerShell process and sends it lines of text to speak. This gives:
@@ -117,4 +153,4 @@ If no engine works, Blind Claude says so once in the transcript, as plain text, 
 
 ## Privacy
 
-All speech engines listed here run on your own computer. No text is sent anywhere to be spoken.
+NVDA, the Windows voices and the macOS and Linux engines run on your own computer, and send no text anywhere to be spoken. The Edge voice is the exception: it is off by default, and while it is on, what it speaks is sent to Microsoft to be made into sound.

@@ -15,7 +15,9 @@ Type `/blind` to open the settings menu. It is printed and spoken as a numbered 
 7. Sounds.
 8. Changes.
 9. Permission prompts and questions.
-10. Reset all settings to defaults.
+10. Edge voice.
+11. Task updates while Claude works.
+12. Reset all settings to defaults.
 
 Type a number and press Enter to open that setting. Its choices are listed the same way, with the one in use marked as current. For example, symbol cleaning lists 1 on, 2 off and 3 words. Type the number of a choice and press Enter: the setting is saved, the change is confirmed, and you are back at the main menu.
 
@@ -26,7 +28,9 @@ How each part behaves:
 3. Sounds: 1 turns all sounds on or off. 2 to 7 open the done, start, attention, error, agentstart and agentdone events. Each event lists on, off, a random sound each time, and then every sound file for that event. Choosing a file plays it and makes it the sound for that event. Adding and removing your own sounds still uses the `/sounds add` and `/sounds remove` commands.
 4. Changes: 1 opens the change report for the last turn. 2 to 7 change how reports work: opening after each turn, opening before you approve an edit, the editor, text or web page, how many unchanged lines show around a change, and what edits show in the transcript. Each choice stays on this screen so you can change several.
 5. Permission prompts and questions: 1 uses Blind Claude's dialog, 2 uses Claude Code's own.
-6. Reset asks first: 1 resets, 2 leaves everything as it is.
+6. Edge voice: 1 off, 2 extras and 3 all return you to the main menu. 4 opens the list of Edge voices in the language of the one in use; choosing one returns you to the Edge voice screen.
+7. Task updates: 1 off, 2 summaries, 3 notes.
+8. Reset asks first: 1 resets, 2 leaves everything as it is.
 
 Moving around:
 
@@ -62,7 +66,10 @@ Every Blind Claude command, and `/usage` and `/context`, works while Claude is i
 5. `/speak auto`: speak through NVDA while it is running, and with the Windows voice otherwise. Default.
 6. `/speak nvda`: speak only through NVDA. Nothing is spoken while NVDA is not running.
 7. `/speak windows`: speak only with the Windows voice, as before.
-8. `/speak pause` and `/speak resume`: planned, not built yet.
+8. `/speak edge`: open the Edge voice menu. `/speak edge off`, `/speak edge extras`, `/speak edge all`: what the online Edge voice speaks. Extras is task updates, the `/progress` answer and answers to queued messages.
+9. `/speak edge voice`: list the Edge voices in the language of the one in use. `/speak edge voice` and a name or part of one, such as `/speak edge voice ryan`: choose one, in any language.
+10. `/speak updates`: open the task updates menu. `/speak updates off`, `/speak updates summaries`, `/speak updates notes`: hear what Claude is starting on while it works.
+11. `/speak pause` and `/speak resume`: planned, not built yet.
 
 ### Plain built in commands
 
@@ -102,7 +109,7 @@ Claude Code's own `/copy` still works as before.
 1. `/progress`: ask Claude how things are going right now. Claude answers in a few sentences: what it is doing and why, what is finished, any problem, and what comes next.
 2. Type it while Claude is working. The work is not interrupted, and neither the question nor the answer is added to the conversation.
 3. Typed when Claude is not working, it says how the last turn ended.
-4. The answer is shown in the transcript and spoken, through NVDA while it is running, at every speech level except "none".
+4. The answer is shown in the transcript and spoken, through NVDA while it is running, at every speech level except "none". With the Edge voice set to extras or all, the Edge voice speaks it.
 5. Each use is a small extra request to Claude, so it counts toward your usage.
 6. If Claude cannot be asked, for example with no connection, Blind Claude says how long the turn has run and its latest steps instead.
 
@@ -153,7 +160,9 @@ Your own sounds are kept in your local app data folder, under BlindClaude, sound
 7. Sounds: on, for every event, with a random sound each time.
 8. Change reports: Notepad++ if installed, else Notepad, as text, 2 unchanged lines around each change, opened when you ask.
 9. Permission prompts and questions: Blind Claude's dialog.
-10. Notifications, the working update interval, and the screen reader overlap setting are planned, not built yet.
+10. Edge voice: off. Its voice, once on: en-US-AriaNeural.
+11. Task updates: off.
+12. Notifications, the working update interval, and the screen reader overlap setting are planned, not built yet.
 
 ## Where settings live
 

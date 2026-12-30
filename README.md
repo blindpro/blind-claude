@@ -79,16 +79,18 @@ These work now, apart from the ones marked as planned in the commands document.
 2. `/speak stop`: stop talking right now.
 3. `/speak repeat`: say the last reply again.
 4. `/speak auto`, `/speak nvda`, `/speak windows`: who speaks. Auto uses NVDA while it is running.
-5. `/usage` and `/context`: answered in plain sentences instead of bars and grids, while cleaning is on.
-6. `/voices`: list the installed voices and choose one by number.
-7. `/voices 3` or `/voices Zira`: choose a voice.
-8. `/rate` and `/volume`: speed and loudness.
-9. `/clean on`, `/clean off` or `/clean words`: symbol cleaning.
-10. `/sounds`: sound cues. `/sounds help` lists the sound commands.
-11. `/changes`: read what Claude changed in Notepad++ or Notepad. `/changes help` lists the rest.
-12. `/copyreply`: copy Claude's last reply to the clipboard. `/copyreply raw` copies it exactly as written.
-13. `/progress`: ask Claude how things are going right now. It answers out loud in a few sentences and keeps working.
-14. `/blind`: open the settings menu. Type a number and press Enter to pick a setting, then a number for its choice. 0 goes back. `/blind status` reads every setting in one list, `/blind help` lists every command, and `/blind restart` starts speech again if it has stopped.
+5. `/speak updates summaries` or `/speak updates notes`: hear what Claude is starting on while it works. Off by default.
+6. `/speak edge extras` or `/speak edge all`: have Microsoft's online Edge voice speak the task updates and `/progress`, or everything. Off by default; it needs the edge-tts program and sends what it speaks to Microsoft.
+7. `/usage` and `/context`: answered in plain sentences instead of bars and grids, while cleaning is on.
+8. `/voices`: list the installed voices and choose one by number.
+9. `/voices 3` or `/voices Zira`: choose a voice.
+10. `/rate` and `/volume`: speed and loudness.
+11. `/clean on`, `/clean off` or `/clean words`: symbol cleaning.
+12. `/sounds`: sound cues. `/sounds help` lists the sound commands.
+13. `/changes`: read what Claude changed in Notepad++ or Notepad. `/changes help` lists the rest.
+14. `/copyreply`: copy Claude's last reply to the clipboard. `/copyreply raw` copies it exactly as written.
+15. `/progress`: ask Claude how things are going right now. It answers out loud in a few sentences and keeps working.
+16. `/blind`: open the settings menu. Type a number and press Enter to pick a setting, then a number for its choice. 0 goes back. `/blind status` reads every setting in one list, `/blind help` lists every command, and `/blind restart` starts speech again if it has stopped.
 
 ## Platform
 
@@ -99,3 +101,4 @@ Blind Claude is developed and tested first on Windows 11 with NVDA. macOS and Li
 1. Claude Code with support for plugins that use function hooks.
 2. Windows 10 or 11 for the first release. PowerShell is used to reach NVDA and the Windows speech voices.
 3. NVDA is optional. Without it, the Windows voices speak.
+4. The Edge voice is optional. It needs Python and the edge-tts program, installed with `pip install edge-tts`, and a network connection.

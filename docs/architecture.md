@@ -50,6 +50,8 @@ Rewriting a row in `ui.render` only changes what is drawn. It never changes what
 2. `turn.complete`: marks the end of a reply. At the "some" level, this is when the final reply is spoken.
 3. `prompt.submit`: when you send a new message, any speech still playing is stopped. While the settings menu is open, a number you type is answered by the menu and dropped, so it never reaches Claude.
 4. `tool.call`: announces tool calls at the "all" and "most" levels, and permission requests at every level except "none".
+5. Task updates come from `session.append` too. A reply row's `thinking` blocks are handed over as Claude Code holds them, mostly with no text; text that is there is spoken as a summary. Text Claude writes is kept as a pending note until the next row or tool call shows the turn went on, and is then spoken; at `turn.complete` it is dropped, as it was the final reply.
+6. The Edge voice lives in the speech server, `plugin/scripts/speech-server.ps1`. A speak command marked `voice: edge` is made into an mp3 file by an `edge-tts` process and played with the Windows media player, in order with the other speech. The hooks module only decides which speech is marked, in `usesEdge` in `plugin/hooks/speech.ts`.
 
 ### Commands and settings
 

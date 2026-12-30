@@ -35,6 +35,10 @@ The new voice says "Voice changed to" followed by its name, so you hear it right
 
 Each change speaks a short sample at the new setting.
 
+## The Edge voice
+
+The online Edge voice has its own list, as it is a different set of voices. `/speak edge voice` lists them and `/speak edge voice` with a name chooses one. `/rate` and `/volume` apply to it too. The speech document has the details.
+
 ## If a voice disappears
 
 If the saved voice is no longer installed, Blind Claude uses the default voice and says once: "Saved voice not found, using default voice." Your saved choice is kept, so it comes back if the voice is reinstalled.

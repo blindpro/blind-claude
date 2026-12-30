@@ -2,8 +2,8 @@
 // number does there. register.tsx keeps which screen is open, applies the
 // changes and plays or speaks what an answer asks for.
 
-import { CLEAN_MODES, ENGINES, LEVELS, SOUND_EVENTS, clamp, editorName } from './settings'
-import type { CleanMode, Settings, SoundEvent, SpeechEngine } from './settings'
+import { CLEAN_MODES, EDGE_MODES, ENGINES, LEVELS, SOUND_EVENTS, UPDATE_MODES, clamp, editorName } from './settings'
+import type { CleanMode, EdgeMode, Settings, SoundEvent, SpeechEngine, UpdateMode } from './settings'
 import { EVENT_WORDS } from './sounds'
 import type { SoundFile } from './sounds'
 import type { Voice } from './speech'
@@ -21,15 +21,20 @@ export type Screen =
   | { kind: 'event'; event: SoundEvent }
   | { kind: 'changes' }
   | { kind: 'prompts' }
+  | { kind: 'edge' }
+  | { kind: 'edge-voice' }
+  | { kind: 'updates' }
   | { kind: 'reset' }
 
 // What some screens need beyond the settings: the installed voices (null
-// where the speech server cannot list them) and an event's sound files.
+// where the speech server cannot list them), an event's sound files, and
+// the Edge voices on offer (null where they could not be fetched).
 export type MenuContext = {
   settings: Settings
   engine: string
   voices: readonly Voice[] | null
   files: readonly SoundFile[]
+  edgeVoices: readonly Voice[] | null
 }
 
 export type MenuAnswer =
@@ -51,6 +56,20 @@ const ENGINE_WORDS: Record<SpeechEngine, string> = {
   nvda: 'NVDA only, in its own voice and settings',
   windows: 'the Windows voice only',
 }
+
+const EDGE_WORDS: Record<EdgeMode, string> = {
+  off: 'the Edge voice is not used',
+  extras: 'the Edge voice speaks task updates, the /progress answer and answers to queued messages',
+  all: 'the Edge voice speaks everything, and nothing is sent to NVDA or the Windows voice',
+}
+
+const UPDATE_WORDS: Record<UpdateMode, string> = {
+  off: 'nothing is spoken about the work until the reply',
+  summaries: "the short summaries of Claude's thinking, such as what it is starting on, when Claude Code has them",
+  notes: 'the summaries, and what Claude writes between tool calls',
+}
+
+export const EDGE_VOICES_MISSING = 'The Edge voices could not be listed. Check that edge-tts is installed, with pip install edge-tts, and that you are online.'
 
 const CLEAN_WORDS: Record<CleanMode, string> = {
   on: 'remove symbols and emoji from what is shown',
@@ -112,6 +131,8 @@ function screenParts(screen: Screen, ctx: MenuContext): { title: string; items: 
           `Sounds, ${onOff(s.sounds)}`,
           `Changes, opened in ${editorName(s.changes.editor)}`,
           `Permission prompts and questions, ${s.prompts ? "Blind Claude's dialog" : "Claude Code's own"}`,
+          `Edge voice, ${s.edge}`,
+          `Task updates while Claude works, ${s.updates}`,
           'Reset all settings to defaults',
         ],
       }
@@ -186,6 +207,21 @@ function screenParts(screen: Screen, ctx: MenuContext): { title: string; items: 
           current("Claude Code's own prompts", !s.prompts),
         ],
       }
+    case 'edge':
+      return {
+        title: `Edge voice, now ${s.edge}. An online Microsoft voice: what it speaks is sent to Microsoft, and it needs the edge-tts program. Rate and volume apply to it.`,
+        items: [...EDGE_MODES.map(mode => current(`${mode}: ${EDGE_WORDS[mode]}`, mode === s.edge)), `Choose the Edge voice, now ${s.edgeVoice}`],
+      }
+    case 'edge-voice':
+      return {
+        title: `Edge voice, now ${s.edgeVoice}. These are the voices in its language; /speak edge voice and a name reaches any other.`,
+        items: (ctx.edgeVoices ?? []).map(v => current(v.gender ? `${v.name}, ${v.gender.toLowerCase()}` : v.name, v.name === s.edgeVoice)),
+      }
+    case 'updates':
+      return {
+        title: `Task updates while Claude works, now ${s.updates}.`,
+        items: UPDATE_MODES.map(mode => current(`${mode}: ${UPDATE_WORDS[mode]}`, mode === s.updates)),
+      }
     case 'reset':
       return { title: 'Reset every Blind Claude setting to its default?', items: ['Yes, reset', 'No'] }
   }
@@ -206,6 +242,7 @@ export function screenText(screen: Screen, ctx: MenuContext): string {
 function parent(screen: Screen): Screen | null {
   if (screen.kind === 'main') return null
   if (screen.kind === 'all-sounds' || screen.kind === 'event') return { kind: 'sounds' }
+  if (screen.kind === 'edge-voice') return { kind: 'edge' }
 
   return { kind: 'main' }
 }
@@ -220,6 +257,8 @@ const MAIN_SCREENS: readonly Screen[] = [
   { kind: 'sounds' },
   { kind: 'changes' },
   { kind: 'prompts' },
+  { kind: 'edge' },
+  { kind: 'updates' },
   { kind: 'reset' },
 ]
 
@@ -333,6 +372,20 @@ export function choose(screen: Screen, choice: number, ctx: MenuContext): MenuAn
         message: prompts ? "Permission prompts and questions use Blind Claude's dialog." : "Permission prompts and questions use Claude Code's own.",
         screen: main,
       }
+    }
+    case 'edge': {
+      const edge = EDGE_MODES[index]
+      if (edge !== undefined) return { kind: 'set', change: { edge }, message: `Edge voice set to ${edge}.`, screen: main }
+      if (ctx.edgeVoices === null || ctx.edgeVoices.length === 0) return { kind: 'open', screen, message: EDGE_VOICES_MISSING }
+      return { kind: 'open', screen: { kind: 'edge-voice' } }
+    }
+    case 'edge-voice': {
+      const voice = (ctx.edgeVoices ?? [])[index]!
+      return { kind: 'set', change: { edgeVoice: voice.name }, message: `Edge voice changed to ${voice.name}.`, screen: { kind: 'edge' } }
+    }
+    case 'updates': {
+      const updates = UPDATE_MODES[index]!
+      return { kind: 'set', change: { updates }, message: `Task updates set to ${updates}.`, screen: main }
     }
     case 'reset':
       return index === 0 ? { kind: 'reset', screen: main } : { kind: 'open', screen: main }

@@ -10,6 +10,13 @@ import {
   formatDuration,
   notificationKind,
   parseVoices,
+  sameLanguage,
+  shortUpdate,
+  speaksNotes,
+  speaksSummaries,
+  speechChunks,
+  thoughtText,
+  usesEdge,
   speaksToolCall,
   spoolName,
 } from './speech'
@@ -89,4 +96,49 @@ test('only notifications that wait for the person sound the attention cue', () =
   for (const type of ['agent_completed', 'push_notification', 'model_refusal_fallback', 'quota_auto_resume_fired', 'auth_storage_failure', 'plugin_notification', 'something_new']) {
     expect(notificationKind(type)).toBe('say')
   }
+})
+
+test('the Edge voice speaks the extras, everything, or nothing', () => {
+  expect(usesEdge('off', 'extra')).toBe(false)
+  expect(usesEdge('off', 'always')).toBe(true)
+  expect(usesEdge('extras', 'extra')).toBe(true)
+  expect(usesEdge('extras', undefined)).toBe(false)
+  expect(usesEdge('all', undefined)).toBe(true)
+})
+
+test('task updates follow their setting and the speech level', () => {
+  expect(speaksSummaries('some', 'off')).toBe(false)
+  expect(speaksSummaries('some', 'summaries')).toBe(true)
+  expect(speaksSummaries('none', 'notes')).toBe(false)
+  expect(speaksNotes('some', 'notes')).toBe(true)
+  expect(speaksNotes('some', 'summaries')).toBe(false)
+  // "most" and "all" speak the same text already, as the reply.
+  expect(speaksNotes('most', 'notes')).toBe(false)
+})
+
+test('only thinking that has text is a task update', () => {
+  expect(thoughtText([{ type: 'thinking', thinking: '', signature: 'x' }, { type: 'text', text: 'Hello' }])).toBe('')
+  expect(thoughtText([{ type: 'thinking', thinking: ' Running the tests now. ' }, { type: 'tool_use', name: 'Bash' }])).toBe('Running the tests now.')
+})
+
+test('a task update is cut to whole sentences', () => {
+  expect(shortUpdate('Running the tests now.')).toBe('Running the tests now.')
+  expect(shortUpdate('One is done. Two comes next. Three is far away.', 30)).toBe('One is done. Two comes next.')
+  expect(shortUpdate('Edited clean.ts, line 40. Next is menu.ts.', 26)).toBe('Edited clean.ts, line 40.')
+  expect(shortUpdate('a very long sentence that never ends at all', 20)).toBe('a very long.')
+})
+
+test('speech for the Edge voice starts with one sentence', () => {
+  expect(speechChunks('First. Second. Third.')).toEqual(['First.', 'Second. Third.'])
+  expect(speechChunks('First. Second. Third.', 8)).toEqual(['First.', 'Second.', 'Third.'])
+  expect(speechChunks('Only one')).toEqual(['Only one'])
+  expect(speechChunks('  ')).toEqual([])
+})
+
+test('the Edge voice list is kept to one language', () => {
+  const voices = [
+    { name: 'de-DE-KatjaNeural', culture: 'de-DE', gender: 'Female', current: false },
+    { name: 'en-GB-RyanNeural', culture: 'en-GB', gender: 'Male', current: false },
+  ]
+  expect(sameLanguage(voices, 'en-US-AriaNeural').map(v => v.name)).toEqual(['en-GB-RyanNeural'])
 })

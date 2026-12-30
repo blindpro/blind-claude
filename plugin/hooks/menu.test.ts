@@ -14,7 +14,11 @@ const FILES: SoundFile[] = [
   { name: 'done-1.wav', path: 'C:\\p\\done-1.wav', isCustom: false },
   { name: 'mine.wav', path: 'C:\\me\\mine.wav', isCustom: true },
 ]
-const CTX: MenuContext = { settings: DEFAULTS, engine: 'Windows speech server', voices: VOICES, files: FILES }
+const EDGE_VOICES: Voice[] = [
+  { name: 'en-GB-RyanNeural', culture: 'en-GB', gender: 'Male', current: false },
+  { name: 'en-US-AriaNeural', culture: 'en-US', gender: 'Female', current: true },
+]
+const CTX: MenuContext = { settings: DEFAULTS, engine: 'Windows speech server', voices: VOICES, files: FILES, edgeVoices: EDGE_VOICES }
 
 test('reads only a number on its own as a choice', () => {
   expect(parseChoice(' 2 ')).toBe(2)
@@ -35,7 +39,7 @@ test('choosing from the main menu opens that setting', () => {
   expect(choose({ kind: 'main' }, 2, CTX)).toEqual({ kind: 'open', screen: { kind: 'engine' } })
   expect(choose({ kind: 'main' }, 3, CTX)).toEqual({ kind: 'open', screen: { kind: 'voice' } })
   expect(choose({ kind: 'main' }, 0, CTX)).toEqual({ kind: 'close' })
-  expect(choose({ kind: 'main' }, 11, CTX)).toEqual({ kind: 'open', screen: { kind: 'main' }, message: 'There is no option 11.' })
+  expect(choose({ kind: 'main' }, 13, CTX)).toEqual({ kind: 'open', screen: { kind: 'main' }, message: 'There is no option 13.' })
 })
 
 test('a choice sets the value and goes back to the main menu', () => {
@@ -65,7 +69,7 @@ test('an event can be turned off, or given one sound that plays', () => {
 })
 
 test('reset asks first', () => {
-  expect(choose({ kind: 'main' }, 10, CTX)).toEqual({ kind: 'open', screen: { kind: 'reset' } })
+  expect(choose({ kind: 'main' }, 12, CTX)).toEqual({ kind: 'open', screen: { kind: 'reset' } })
   expect(choose({ kind: 'reset' }, 1, CTX)).toEqual({ kind: 'reset', screen: { kind: 'main' } })
   expect(choose({ kind: 'reset' }, 2, CTX)).toEqual({ kind: 'open', screen: { kind: 'main' } })
 })
@@ -85,4 +89,22 @@ test('the changes screen opens the report and steps through its settings', () =>
 test('permission prompts can go back to Claude Code', () => {
   expect(screenText({ kind: 'prompts' }, CTX)).toContain("1. Blind Claude's dialog")
   expect(choose({ kind: 'prompts' }, 2, CTX)).toMatchObject({ change: { prompts: false }, screen: { kind: 'main' } })
+})
+
+test('the Edge voice is off until chosen, and its voice has a list of its own', () => {
+  expect(screenText({ kind: 'main' }, CTX)).toContain('10. Edge voice, off.')
+  expect(choose({ kind: 'main' }, 10, CTX)).toEqual({ kind: 'open', screen: { kind: 'edge' } })
+  expect(screenText({ kind: 'edge' }, CTX)).toContain('4. Choose the Edge voice, now en-US-AriaNeural.')
+  expect(choose({ kind: 'edge' }, 2, CTX)).toMatchObject({ change: { edge: 'extras' }, screen: { kind: 'main' } })
+  expect(choose({ kind: 'edge' }, 4, CTX)).toEqual({ kind: 'open', screen: { kind: 'edge-voice' } })
+  expect(choose({ kind: 'edge' }, 4, { ...CTX, edgeVoices: null })).toMatchObject({ kind: 'open', screen: { kind: 'edge' } })
+  expect(screenText({ kind: 'edge-voice' }, CTX)).toContain('2. en-US-AriaNeural, female, current.')
+  expect(choose({ kind: 'edge-voice' }, 1, CTX)).toMatchObject({ change: { edgeVoice: 'en-GB-RyanNeural' }, screen: { kind: 'edge' } })
+  expect(choose({ kind: 'edge-voice' }, 0, CTX)).toEqual({ kind: 'open', screen: { kind: 'edge' } })
+})
+
+test('task updates are off until chosen', () => {
+  expect(screenText({ kind: 'main' }, CTX)).toContain('11. Task updates while Claude works, off.')
+  expect(choose({ kind: 'main' }, 11, CTX)).toEqual({ kind: 'open', screen: { kind: 'updates' } })
+  expect(choose({ kind: 'updates' }, 3, CTX)).toMatchObject({ change: { updates: 'notes' }, screen: { kind: 'main' } })
 })

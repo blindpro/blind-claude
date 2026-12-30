@@ -25,21 +25,23 @@ import {
 import type { ReportOptions } from './diff'
 import { ENGINE_ONLY_TOOLS, QUESTION_KEY, allowKey, answerOf, dialogSpeech, focusOrder, parseQuestions, permissionDialog, questionDialog, questionNotice, questionSpeech, wrapFocus } from './prompts'
 import type { Question } from './prompts'
-import { RESET_MESSAGE, choose, parseChoice, screenText } from './menu'
+import { EDGE_VOICES_MISSING, RESET_MESSAGE, choose, parseChoice, screenText } from './menu'
 import type { MenuContext, Screen } from './menu'
 import {
   CLEAN_MODES,
   SOUND_EVENTS,
   DEFAULTS,
+  EDGE_MODES,
   ENGINES,
   LEVELS,
   SETTINGS_KEY,
+  UPDATE_MODES,
   clamp,
   describeSettings,
   editorName,
   sanitize,
 } from './settings'
-import type { CleanMode, Level, Settings, SoundEvent, SpeechEngine } from './settings'
+import type { CleanMode, EdgeMode, Level, Settings, SoundEvent, SpeechEngine, UpdateMode } from './settings'
 import { SOUNDS_HELP, chooseSound, findSound, isPlayable, isSoundEvent, listText, overviewText, sortSounds } from './sounds'
 import type { SoundFile } from './sounds'
 import {
@@ -53,14 +55,21 @@ import {
   mayStartServer,
   notificationKind,
   parseVoices,
+  sameLanguage,
+  shortUpdate,
   speaksAlerts,
   speaksFinalAnswer,
+  speaksNotes,
   speaksReplyBlocks,
+  speaksSummaries,
   speaksToolCall,
   speaksToolResult,
+  speechChunks,
   spoolName,
+  thoughtText,
+  usesEdge,
 } from './speech'
-import type { Voice } from './speech'
+import type { SpeechKind, Voice } from './speech'
 import { contextText, usageText } from './usage'
 import { copyText, isQueuedPrompt, lastReplyOf, wordCount } from './reply'
 import { lastTurnOf, progressFallback, progressPrompt } from './progress'
@@ -86,6 +95,9 @@ const HELP = [
   'Blind Claude commands:',
   '/speak all, most, some or none: choose how much is spoken.',
   '/speak auto, nvda or windows: who speaks. auto uses NVDA while it is running, otherwise the Windows voice.',
+  '/speak edge off, extras or all: what the online Edge voice speaks. extras is task updates, the /progress answer and answers to queued messages.',
+  '/speak edge voice and a name or part of one: choose the Edge voice. /speak edge voice on its own lists them.',
+  "/speak updates off, summaries or notes: hear what Claude is starting on while it works. summaries are short summaries of Claude's thinking; notes adds what it writes between tool calls.",
   '/speak stop: stop speaking now.',
   '/speak repeat: say the last reply again.',
   '/voices: list voices. /voices and a number or name: choose one. /voices test and a number or name: hear a sample.',
@@ -169,6 +181,14 @@ let voicesWaiter: ((json: string) => void) | null = null
 // The engine the speech server last said it speaks with: nvda, windows or none.
 let engineNow = ''
 let engineWaiter: (() => void) | null = null
+// Whether the speech server found the edge-tts program: ready, missing, or
+// '' while it has not said.
+let edgeNow = ''
+let edgeVoicesWaiter: ((json: string) => void) | null = null
+// What Claude last wrote in the running turn, kept until what comes next
+// shows whether it is a note between tool calls, spoken as a task update,
+// or the final reply, spoken when the turn ends.
+let pendingNote = ''
 // The settings menu screen open now, or null when the menu is closed.
 let menu: Screen | null = null
 // The session's working folder, so reports can show paths inside it short.
@@ -224,7 +244,7 @@ async function saveSettings($: Engine, change: Partial<Settings>): Promise<void>
 }
 
 function voiceConfig(): Command[] {
-  const config = { op: 'config', engine: current.engine, voice: current.voice ?? '', rate: current.rate, volume: current.volume }
+  const config = { op: 'config', engine: current.engine, voice: current.voice ?? '', rate: current.rate, volume: current.volume, edgeVoice: current.edgeVoice }
 
   return current.voice === null ? [{ op: 'default-voice' }, config] : [config]
 }
@@ -269,12 +289,44 @@ async function sendVoiceConfig($: Engine): Promise<void> {
 
 // Speaks text through the speech server, or Claude Code's own speech where
 // the server is not running. Never waits for the speech to finish.
-async function speak($: Engine, text: string, options: { interrupt?: boolean; isRaw?: boolean } = {}): Promise<void> {
+// `kind` says what the Edge voice setting needs to know (see usesEdge), and
+// `isUrgent` drops Edge speech still waiting or playing, for a question
+// Claude is stopped on.
+type SpeakOptions = { interrupt?: boolean; isRaw?: boolean; kind?: SpeechKind; isUrgent?: boolean }
+
+async function speak($: Engine, text: string, options: SpeakOptions = {}): Promise<void> {
   const spoken = options.isRaw ? text : cleanForSpeech(text)
   if (spoken.trim() === '') return
-  const isSent = await sendToServer($, { op: 'speak', text: spoken, interrupt: options.interrupt === true })
+  if (usesEdge(current.edge, options.kind) && (await speakWithEdge($, spoken, options.interrupt === true))) return
+  const isSent = await sendToServer($, { op: 'speak', text: spoken, interrupt: options.interrupt === true, clearEdge: options.isUrgent === true })
   if (isSent) return
   void $.audio.speak(spoken, current.voice ? { voice: current.voice } : undefined).catch(() => undefined)
+}
+
+// Sends text to the Edge voice, a few sentences at a time. False where
+// there is no speech server, so the usual speech says it.
+async function speakWithEdge($: Engine, spoken: string, interrupt: boolean): Promise<boolean> {
+  const chunks = speechChunks(spoken)
+  for (const [i, chunk] of chunks.entries()) {
+    const isSent = await sendToServer($, { op: 'speak', text: chunk, voice: 'edge', interrupt: interrupt && i === 0 })
+    if (!isSent) return false
+  }
+
+  return chunks.length > 0
+}
+
+// A task update: a summary of Claude's thinking, or a note it wrote between
+// tool calls, cut short so it never holds up what comes after.
+async function speakUpdate($: Engine, text: string): Promise<void> {
+  await speak($, shortUpdate(cleanForSpeech(text)), { isRaw: true, kind: 'extra' })
+}
+
+// The text Claude wrote before going on with the turn was a note, not the
+// final reply: spoken now, as a task update.
+async function speakPendingNote($: Engine): Promise<void> {
+  const note = pendingNote
+  pendingNote = ''
+  if (note !== '' && speaksNotes(current.level, current.updates)) await speakUpdate($, note)
 }
 
 async function stopSpeech($: Engine): Promise<void> {
@@ -365,6 +417,25 @@ async function requestVoices($: Engine): Promise<Voice[] | null> {
   return json === null ? null : parseVoices(json)
 }
 
+// Every Edge voice, fetched by edge-tts from Microsoft, so it gets longer
+// to answer. Null where there is no answer; empty where edge-tts is missing.
+async function requestEdgeVoices($: Engine): Promise<Voice[] | null> {
+  const server = await ensureServer($)
+  if (server === null) return null
+  if (server.state === 'starting') {
+    const isReady = await Promise.race([server.ready, $.clock.sleep(4000).then(() => false)])
+    if (!isReady) return null
+  }
+  const answer = new Promise<string>(resolve => {
+    edgeVoicesWaiter = resolve
+  })
+  if (!(await sendToServer($, { op: 'edge-voices' }))) return null
+  const json = await Promise.race([answer, $.clock.sleep(15_000).then(() => null)])
+  edgeVoicesWaiter = null
+
+  return json === null ? null : parseVoices(json)
+}
+
 // Starts the speech server. It runs until the session ends or the module is
 // unloaded. If it stops on its own it is started again straight away, up to
 // MAX_SERVER_STARTS times in a few minutes; past that the person is told,
@@ -379,6 +450,7 @@ async function startSpeechServer($: Engine): Promise<Server | null> {
     settle = resolve
   })
   engineNow = ''
+  edgeNow = ''
   const spool = `${temp}\\blind-claude\\${Math.floor(now)}`
   const server: Server = { spool, state: 'starting', seq: 0, queue: voiceConfig(), ready, settle }
   bridge = server
@@ -411,6 +483,10 @@ async function startSpeechServer($: Engine): Promise<Server | null> {
           } else if (line.startsWith('ENGINE ')) {
             engineNow = line.slice('ENGINE '.length)
             engineWaiter?.()
+          } else if (line.startsWith('EDGE ')) {
+            edgeNow = line.slice('EDGE '.length)
+          } else if (line.startsWith('EDGEVOICES ')) {
+            edgeVoicesWaiter?.(line.slice('EDGEVOICES '.length))
           } else if (line.startsWith('VOICES ')) {
             voicesWaiter?.(line.slice('VOICES '.length))
           } else if (line.startsWith('STOP ')) {
@@ -451,9 +527,26 @@ async function refreshEngine($: Engine): Promise<void> {
   engineWaiter = null
 }
 
+// What to know about the Edge voice when it is on but cannot speak.
+function edgeProblem(): string {
+  if (current.edge === 'off') return ''
+  if (isWindows === false) return 'The Edge voice only works on Windows, so the usual voice speaks instead.'
+  if (edgeNow === 'missing') return 'The edge-tts program was not found, so the usual voice speaks instead. Install it with: pip install edge-tts.'
+
+  return ''
+}
+
+function edgeStatus(): string {
+  if (current.edge === 'off') return 'off'
+  const problem = edgeProblem()
+
+  return problem === '' ? `${current.edge}, ${current.edgeVoice}` : `${current.edge}, but not speaking. ${problem}`.replace(/\.$/, '')
+}
+
 function engineName(): string {
   if (isWindows === false) return 'Claude Code built in speech'
   if (bridge?.state === 'ready') {
+    if (current.edge === 'all' && edgeNow === 'ready') return 'Edge voice'
     if (engineNow === 'nvda') return 'NVDA'
     if (engineNow === 'windows') return 'Windows voice'
     if (engineNow === 'none') return current.engine === 'nvda' ? 'NVDA, not running, so nothing is spoken' : 'none available'
@@ -466,12 +559,14 @@ function engineName(): string {
 
 // Fetches only what the screen needs: voices for the voice list (and for
 // opening it from the main screen), sound files for one event.
-async function menuContext($: Engine, screen: Screen, needsVoices = false): Promise<MenuContext> {
-  const voices = screen.kind === 'voice' || needsVoices ? await requestVoices($) : null
+async function menuContext($: Engine, screen: Screen, needs: 'voices' | 'edge-voices' | null = null): Promise<MenuContext> {
+  const voices = screen.kind === 'voice' || needs === 'voices' ? await requestVoices($) : null
   const files = screen.kind === 'event' ? await soundFiles($, screen.event) : []
+  const allEdge = screen.kind === 'edge-voice' || needs === 'edge-voices' ? await requestEdgeVoices($) : null
+  const edgeVoices = allEdge === null ? null : sameLanguage(allEdge, current.edgeVoice)
   if (screen.kind === 'main') await refreshEngine($)
 
-  return { settings: current, engine: engineName(), voices, files }
+  return { settings: current, engine: engineName(), voices, files, edgeVoices }
 }
 
 // Opens a menu screen: its text, after an optional message, shown and spoken.
@@ -486,14 +581,15 @@ async function showScreen($: Engine, screen: Screen, message?: string): Promise<
 
 async function applyChange($: Engine, change: Partial<Settings>): Promise<void> {
   await saveSettings($, change)
-  if ('engine' in change || 'voice' in change || 'rate' in change || 'volume' in change) await sendVoiceConfig($)
+  if ('engine' in change || 'voice' in change || 'rate' in change || 'volume' in change || 'edgeVoice' in change) await sendVoiceConfig($)
   if ('clean' in change) $.ui.invalidate('ui.render')
   if (change.level === 'none') await stopSpeech($)
 }
 
 // Answers a number typed while the menu is open.
 async function answerMenu($: Engine, screen: Screen, choice: number): Promise<string> {
-  const answer = choose(screen, choice, await menuContext($, screen, screen.kind === 'main' && choice === 3))
+  const needs = screen.kind === 'main' && choice === 3 ? 'voices' : screen.kind === 'edge' && choice === 4 ? 'edge-voices' : null
+  const answer = choose(screen, choice, await menuContext($, screen, needs))
   if (answer.kind === 'close') {
     menu = null
     if (current.level !== 'none') await speak($, 'Menu closed.', { interrupt: true, isRaw: true })
@@ -511,8 +607,13 @@ async function answerMenu($: Engine, screen: Screen, choice: number): Promise<st
   }
   await applyChange($, answer.change)
   if (answer.play) await playFile($, answer.play)
+  let message = answer.message
+  if ('edge' in answer.change && answer.change.edge !== 'off') {
+    await refreshEngine($)
+    message = [message, edgeProblem()].filter(part => part !== '').join(' ')
+  }
 
-  return showScreen($, answer.screen, answer.message)
+  return showScreen($, answer.screen, message)
 }
 
 // Runs open-changes.ps1. Answers the editor's name and the path opened,
@@ -798,7 +899,7 @@ export const register: Register = on => {
     await loadSettings($)
 
     const commands = [
-      { name: 'speak', description: 'Blind Claude: set how much is spoken and who speaks, or stop and repeat speech', argumentHint: '[all|most|some|none|stop|repeat|auto|nvda|windows]' },
+      { name: 'speak', description: 'Blind Claude: set how much is spoken and who speaks, or stop and repeat speech', argumentHint: '[all|most|some|none|stop|repeat|auto|nvda|windows|edge|updates]' },
       { name: 'voices', description: 'Blind Claude: list, test and choose a speech voice', argumentHint: '[number|name|test <voice>|default]' },
       { name: 'rate', description: 'Blind Claude: set the speech speed', argumentHint: '[-10 to 10|faster|slower]' },
       { name: 'volume', description: 'Blind Claude: set the speech volume', argumentHint: '[0 to 100]' },
@@ -896,7 +997,10 @@ export const register: Register = on => {
   // goes to Claude as usual.
   on('prompt.submit', async ($, e, next) => {
     await loadSettings($)
-    if (e.command === undefined) await stopSpeech($)
+    if (e.command === undefined) {
+      await stopSpeech($)
+      pendingNote = ''
+    }
     if (menu !== null) {
       const isPerson = e.origin.kind === 'composer' || e.origin.kind === 'bridge'
       const choice = isPerson && e.attachments === undefined ? parseChoice(e.text) : null
@@ -924,16 +1028,25 @@ export const register: Register = on => {
     if (isQueuedPrompt(e.message, e.origin, e.agentId)) isAnsweringQueued = true
     const isMainReply = e.door === 'response' && e.agentId === undefined && e.message.type === 'assistant'
     if (isMainReply) {
+      // A summary of Claude's thinking says what it is starting on.
+      const thought = thoughtText(e.message.content)
+      if (thought !== '' && speaksSummaries(current.level, current.updates)) await speakUpdate($, thought)
+      // The turn went on to a tool call, so the text before it was a note.
+      if (e.message.content.some(block => block.type === 'tool_use')) await speakPendingNote($)
       const text = e.message.content
         .map(block => (block.type === 'text' && typeof block.text === 'string' ? block.text : ''))
         .join('\n')
         .trim()
       if (text !== '') {
+        // More text after the text before: that was a note too.
+        await speakPendingNote($)
         if (speaksReplyBlocks(current.level)) {
           await speak($, text)
         } else if (isAnsweringQueued && speaksFinalAnswer(current.level)) {
-          await speak($, text)
+          await speak($, text, { kind: 'extra' })
           queuedReplySpoken = text
+        } else if (speaksNotes(current.level, current.updates)) {
+          pendingNote = text
         }
         isAnsweringQueued = false
       }
@@ -978,6 +1091,7 @@ export const register: Register = on => {
         }
       }
     }
+    if (isMain) await speakPendingNote($)
     if (isMain && speaksToolCall(current.level, e.tool)) await speak($, describeToolCall(e.tool, e), { isRaw: true })
     const ran = await next(e)
     if (e.tool_use_id !== undefined) previews.delete(e.tool_use_id)
@@ -1114,7 +1228,7 @@ export const register: Register = on => {
       // Claude Code's message only says it wants permission; the question
       // itself is what needs hearing. Another agent's request is its own.
       const question = e.notification_type === 'permission_prompt' ? waitingQuestion : null
-      if (speaksAlerts(current.level)) await speak($, question ?? e.message, { interrupt: false, isRaw: question !== null })
+      if (speaksAlerts(current.level)) await speak($, question ?? e.message, { interrupt: false, isRaw: question !== null, isUrgent: true })
     } else if (kind === 'say' && speaksAlerts(current.level)) {
       await speak($, e.message)
     }
@@ -1131,6 +1245,8 @@ export const register: Register = on => {
       return result
     }
     isTurnRunning = false
+    // The last text of the turn is its reply, not a note.
+    pendingNote = ''
     await update($, turnMsState, () => e.durationMs)
     const queuedReply = queuedReplySpoken
     isAnsweringQueued = false
@@ -1271,24 +1387,72 @@ async function progressCommand($: Engine): Promise<CommandAnswer> {
   }
   if (!isTurnRunning && !messages.some(m => m.role === 'assistant')) return { text: 'Claude has not worked on anything yet.' }
   const isSpoken = current.level !== 'none'
-  if (isSpoken) await speak($, 'Asking Claude.', { interrupt: true, isRaw: true })
+  if (isSpoken) await speak($, 'Asking Claude.', { interrupt: true, isRaw: true, kind: 'extra' })
   const startedAt = (await read($, turnStartedAtState)) ?? 0
   const turnMs = (await read($, turnMsState)) ?? 0
   const durationMs = isTurnRunning ? (startedAt > 0 ? (await $.clock.now()) - startedAt : undefined) : turnMs > 0 ? turnMs : undefined
   const options = { isRunning: isTurnRunning, durationMs }
   const answer = await askOnTheSide($, progressPrompt(messages, options))
   const text = answer === null ? `Claude could not be asked just now. ${progressFallback(messages, options)}` : cleanForDisplay(answer, 'on')
-  if (isSpoken) await speak($, text, { interrupt: true })
+  if (isSpoken) await speak($, text, { interrupt: true, kind: 'extra' })
 
   return { text }
+}
+
+// /speak edge: what the Edge voice speaks, and which voice it is.
+async function edgeCommand($: Engine, args: string): Promise<CommandAnswer> {
+  const [choice, rest] = word(args)
+  if (choice === '') return { text: await showScreen($, { kind: 'edge' }) }
+  if (EDGE_MODES.includes(choice as EdgeMode)) {
+    await saveSettings($, { edge: choice as EdgeMode })
+    await refreshEngine($)
+    const problem = edgeProblem()
+    const message = [`Edge voice set to ${choice}.`, problem].filter(part => part !== '').join(' ')
+    if (current.level !== 'none') await speak($, message, { interrupt: true, isRaw: true, kind: choice === 'off' ? undefined : 'always' })
+    return { text: message }
+  }
+  if (choice !== 'voice') return { text: 'Use /speak edge off, extras or all, or /speak edge voice and a name.' }
+
+  const voices = await requestEdgeVoices($)
+  if (voices === null || voices.length === 0) return { text: EDGE_VOICES_MISSING }
+  if (rest === '') return { text: await showScreen($, { kind: 'edge-voice' }) }
+  const matches = findVoice(voices, rest)
+  if (matches.length === 0) return { text: `No Edge voice matches "${rest}". Type /speak edge voice to list the ones in your language.` }
+  if (matches.length > 1) {
+    const names = matches.slice(0, 12).map(v => v.name).join(', ')
+    return { text: `${matches.length} Edge voices match: ${names}${matches.length > 12 ? ', and more' : ''}. Be more specific.` }
+  }
+  const voice = matches[0]!
+  await saveSettings($, { edgeVoice: voice.name })
+  await sendVoiceConfig($)
+  const message = `Edge voice changed to ${voice.name}.`
+  if (current.level !== 'none') await speak($, message, { interrupt: true, isRaw: true, kind: 'always' })
+
+  return { text: message }
+}
+
+// /speak updates: what is spoken about the work while Claude does it.
+async function updatesCommand($: Engine, args: string): Promise<CommandAnswer> {
+  const [choice] = word(args)
+  if (choice === '') return { text: await showScreen($, { kind: 'updates' }) }
+  if (!UPDATE_MODES.includes(choice as UpdateMode)) return { text: 'Use /speak updates off, summaries or notes.' }
+  await saveSettings($, { updates: choice as UpdateMode })
+  if (choice === 'off') pendingNote = ''
+  const quiet = current.level === 'none' && choice !== 'off' ? ' The speech level is none, so they are not spoken until it is changed.' : ''
+  const message = `Task updates set to ${choice}.${quiet}`
+  if (current.level !== 'none') await speak($, message, { interrupt: true, isRaw: true })
+
+  return { text: message }
 }
 
 // The Blind Claude commands, each answering what the person typed.
 
 async function speakCommand($: Engine, e: CommandRunInput): Promise<CommandAnswer> {
   await loadSettings($)
-  const [choice] = word(e.args)
+  const [choice, rest] = word(e.args)
   if (choice === '') return { text: await showScreen($, { kind: 'level' }) }
+  if (choice === 'edge') return edgeCommand($, rest)
+  if (choice === 'updates') return updatesCommand($, rest)
   if (choice === 'stop') {
     await stopSpeech($)
     return { text: 'Speech stopped.' }
@@ -1312,7 +1476,7 @@ async function speakCommand($: Engine, e: CommandRunInput): Promise<CommandAnswe
     return { text: `Speech level set to ${choice}.` }
   }
 
-  return { text: `Unknown option "${choice}". Use all, most, some, none, stop, repeat, auto, nvda or windows.` }
+  return { text: `Unknown option "${choice}". Use all, most, some, none, stop, repeat, auto, nvda, windows, edge or updates.` }
 }
 
 async function voicesCommand($: Engine, e: CommandRunInput): Promise<CommandAnswer> {
@@ -1598,7 +1762,8 @@ async function blindCommand($: Engine, e: CommandRunInput): Promise<CommandAnswe
   if (choice === 'status') {
     await refreshEngine($)
     const title = canSetTitle ? 'set by Blind Claude' : "Claude Code's own. Run the Blind Claude installer again to let Blind Claude set it"
-    const summary = `${describeSettings(current)}\nSpeech engine: ${engineName()}.\nWindow title: ${title}.\nType /blind help for all commands.`
+    const edge = current.edge === 'off' ? '' : `\nEdge voice now: ${edgeStatus()}.`
+    const summary = `${describeSettings(current)}\nSpeech engine: ${engineName()}.${edge}\nWindow title: ${title}.\nType /blind help for all commands.`
     await speak($, summary, { interrupt: true, isRaw: true })
     return { text: summary }
   }

@@ -51,7 +51,7 @@ Best for: relying fully on a screen reader.
 
 ## Task updates
 
-At the "some" level you hear nothing between sending a message and the final reply. Task updates fill that gap with a short note when Claude moves on to a new piece of work, such as "All tests pass, so I'm committing now". They are off by default. Change them with `/speak updates` followed by one of these, or with item 11 of the `/blind` menu.
+At the "some" level you hear nothing between sending a message and the final reply. Task updates fill that gap with a short note when Claude moves on to a new piece of work, such as "All tests pass, so I'm committing now". They are off by default. Change them with `/speak updates` followed by one of these, or in the `/blind` settings window.
 
 1. `off`: no task updates.
 2. `summaries`: the short summaries of Claude's thinking. Claude Code does not hand over Claude's full thinking. Most of it arrives with no text at all; now and then it arrives as a summary of one or two sentences, usually as Claude starts on something new. Those summaries are spoken. Some turns have several, some have none.
@@ -88,7 +88,7 @@ The engine is the program that turns text into sound. On Windows, the speech eng
 2. `nvda`: only NVDA. Nothing is spoken while NVDA is not running, so you never hear a different voice.
 3. `windows`: only the Windows voice.
 
-Change it with `/speak auto`, `/speak nvda` or `/speak windows`, or with item 2 of the `/blind` menu. `/blind status` says which engine is speaking right now.
+Change it with `/speak auto`, `/speak nvda` or `/speak windows`, or in the `/blind` settings window. `/blind status` says which engine is speaking right now.
 
 ### Windows: NVDA
 
@@ -104,7 +104,7 @@ Sound cues still play through Windows, not NVDA.
 
 ### Windows: the Edge voice
 
-The Edge voice is one of Microsoft's online voices, the ones the Edge browser reads web pages with. It sounds more natural than the Windows voices. It is off by default. Change it with `/speak edge` followed by one of these, or with item 10 of the `/blind` menu.
+The Edge voice is one of Microsoft's online voices, the ones the Edge browser reads web pages with. It sounds more natural than the Windows voices. It is off by default. Change it with `/speak edge` followed by one of these, or in the `/blind` settings window.
 
 1. `off`: the Edge voice is not used.
 2. `extras`: the Edge voice speaks task updates, the `/progress` answer and answers to messages you queued while Claude worked. Everything else, the reply included, stays with NVDA or the Windows voice. You can then tell an update from the reply by its voice.

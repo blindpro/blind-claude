@@ -56,9 +56,9 @@ Rewriting a row in `ui.render` only changes what is drawn. It never changes what
 ### Commands and settings
 
 1. `session.start`: registers the slash commands and loads saved settings.
-2. `command.run`: answers `/speak`, `/voices`, `/rate`, `/volume`, `/clean`, `/sounds` and `/blind`. Each one typed on its own opens its part of the settings menu. It also answers the built in `/usage` and `/context` in plain sentences, from `$.session.usage`, since Claude Code draws those as panels the cleaner never sees. The sentences are built in `plugin/hooks/usage.ts`.
+2. `command.run`: answers `/speak`, `/voices`, `/rate`, `/volume`, `/clean`, `/sounds` and `/blind`. Each one typed on its own opens the settings window at its part, or its part of the settings menu where the window cannot be shown. It also answers the built in `/usage` and `/context` in plain sentences, from `$.session.usage`, since Claude Code draws those as panels the cleaner never sees. The sentences are built in `plugin/hooks/usage.ts`.
 3. `/progress` reads the turn from `$.session.messages()`, starting after the row `turn.start` marked in `$.state`. `plugin/hooks/progress.ts` turns its tool calls into sentences and builds the question, and `$.model.fork` puts it to Claude beside the conversation, so nothing is added to it and the running turn carries on. Before the first turn has ended there may be nothing to fork, so `$.model.complete` asks a small model with the same steps.
-4. `plugin/hooks/menu.ts`: the settings menu screens and what each number does there, with no engine calls, so it is easy to test.
+4. `plugin/hooks/menu.ts`: the settings menu screens and what each number does there, with no engine calls, so it is easy to test. `plugin/hooks/form.ts` is the same for the settings window: it builds the web page, works out which settings its answer changes, and words the summary. `plugin/scripts/settings-form.ps1` serves the page on 127.0.0.1 under a one-time code, opens it in Edge's app mode, and prints the answer for `register.tsx` to save.
 5. `$.store`: keeps settings between sessions.
 6. `userConfig` in the manifest: exposes the main settings in the Claude Code config menu as well.
 

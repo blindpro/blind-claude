@@ -32,7 +32,7 @@ Not built yet: plain rows for other tools, notifications, and pause and resume. 
 1. Install Claude Code first.
 2. In this folder, double click `install.cmd`, or run `.\install.ps1` in PowerShell.
 3. The installer gets the latest version with `git pull` when this folder is a git checkout, checks the mod, adds this folder as a plugin source, installs the mod for your Windows user, copies every sound into the installed copy, and says out loud when it is done. Add `-NoPull` to install the folder as it is.
-4. Start a new Claude Code session and type `/blind` to open the settings menu.
+4. Start a new Claude Code session and type `/blind` to open the settings window.
 
 Claude Code installs a copy of the mod, kept under its version number. With the same version, Claude Code keeps the copy it already has, so the installer copies any new or changed files, sounds included, into that copy itself. Running the installer again therefore pulls and applies updates even when the version has not gone up.
 
@@ -90,7 +90,7 @@ These work now, apart from the ones marked as planned in the commands document.
 13. `/changes`: read what Claude changed in Notepad++ or Notepad. `/changes help` lists the rest.
 14. `/copyreply`: copy Claude's last reply to the clipboard. `/copyreply raw` copies it exactly as written.
 15. `/progress`: ask Claude how things are going right now. It answers out loud in a few sentences and keeps working.
-16. `/blind`: open the settings menu. Type a number and press Enter to pick a setting, then a number for its choice. 0 goes back. `/blind status` reads every setting in one list, `/blind help` lists every command, and `/blind restart` starts speech again if it has stopped.
+16. `/blind`: open the settings window, a web page with every setting on it. Nothing is saved until you press OK, and Cancel or Escape changes nothing. `/blind menu` is the same settings as a numbered menu in the terminal. `/blind status` reads every setting in one list, `/blind help` lists every command, and `/blind restart` starts speech again if it has stopped.
 
 ## Platform
 

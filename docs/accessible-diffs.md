@@ -56,7 +56,7 @@ The report is a plain text file opened in a normal editor window, where nothing 
 2. `/changes session` opens every change made in this session, oldest first.
 3. `/changes 2` opens the report for one file only, by its number in the last turn's list.
 4. `/changes auto on` opens the report by itself when a turn that changed files ends. It is off by default, because the window takes focus.
-5. Item 8 of the `/blind` menu, Changes, has the same choices as numbers, starting with "Open the change report for the last turn".
+5. The settings window, opened with `/blind`, has the report settings under Change reports. Item 8 of the numbered menu, `/blind menu`, has the same choices as numbers, starting with "Open the change report for the last turn".
 
 After it opens, Blind Claude says which editor it opened in. Windows sometimes leaves a window started this way behind the terminal; Blind Claude asks Windows to bring it forward, and if you do not hear it, Alt Tab reaches it.
 
@@ -154,7 +154,7 @@ When Claude wants to edit a file and Claude Code would ask you first, Blind Clau
 10. `/changes view text` or `/changes view browser`. Default text.
 11. `/changes context` followed by a number from 0 to 5. Default 2.
 12. `/changes rows full` or `/changes rows summary`: what edits show in the transcript. Default full.
-13. `/changes help`: this list. `/changes settings`: the changes menu.
+13. `/changes help`: this list. `/changes settings`: the change report part of the settings window.
 
 ## How it fits in the code
 

@@ -25,6 +25,8 @@ import {
 import type { ReportOptions } from './diff'
 import { ENGINE_ONLY_TOOLS, QUESTION_KEY, allowKey, answerOf, dialogSpeech, focusOrder, parseQuestions, permissionDialog, questionDialog, questionNotice, questionSpeech, wrapFocus } from './prompts'
 import type { Question } from './prompts'
+import { changeWords, formChange, formHtml, parseFormLine, savedText } from './form'
+import type { FormData, FormSection, Preview } from './form'
 import { EDGE_VOICES_MISSING, RESET_MESSAGE, choose, parseChoice, screenText } from './menu'
 import type { MenuContext, Screen } from './menu'
 import {
@@ -100,13 +102,14 @@ const HELP = [
   "/speak updates off, summaries or notes: hear what Claude is starting on while it works. summaries are short summaries of Claude's thinking; notes adds what it writes between tool calls.",
   '/speak stop: stop speaking now.',
   '/speak repeat: say the last reply again.',
-  '/voices: list voices. /voices and a number or name: choose one. /voices test and a number or name: hear a sample.',
+  '/voices: open the settings window at the voice. /voices and a name or part of one: choose one. /voices test and a name: hear a sample.',
   '/rate and a number from -10 to 10, or faster or slower: set the speed.',
   '/volume and a number from 0 to 100: set the volume.',
   '/clean on, off or words: symbol cleaning.',
   '/sounds: sound cues for done, start, attention, error, and subagents starting and finishing. /sounds help for details.',
-  '/blind: open the settings menu. Type a number and press Enter to choose; 0 goes back.',
-  '/speak, /voices, /rate, /volume, /clean or /sounds on their own open that part of the menu.',
+  '/blind: open the settings window, with every setting on one page. Nothing is saved until you press OK; Cancel or Escape changes nothing.',
+  '/speak, /voices, /rate, /volume, /clean or /sounds on their own open the settings window at that part.',
+  '/blind menu: the settings as a numbered menu in the terminal instead. Type a number and press Enter to choose; 0 goes back.',
   '/blind status: current settings in one list. /blind reset: back to defaults.',
   '/blind restart: start the speech server again if speech has stopped.',
   '/usage and /context are answered in plain sentences while symbol cleaning is on.',
@@ -130,7 +133,7 @@ const CHANGES_HELP = [
   '/changes view text or browser: a text file, or a web page with a heading for each file and change.',
   '/changes context and a number from 0 to 5: unchanged lines shown around each change.',
   '/changes rows full or summary: what edits show in the transcript.',
-  '/changes settings: the changes menu.',
+  '/changes settings: the change report part of the settings window.',
 ].join('\n')
 
 // The pane the accessible dialog is drawn in.
@@ -191,6 +194,10 @@ let edgeVoicesWaiter: ((json: string) => void) | null = null
 let pendingNote = ''
 // The settings menu screen open now, or null when the menu is closed.
 let menu: Screen | null = null
+// Whether the settings window is open, and how many voice samples it has
+// asked for, so the voice settings are put back after the last one.
+let isFormOpen = false
+let voicePreviews = 0
 // The session's working folder, so reports can show paths inside it short.
 let cwd = ''
 // The change each pending Edit or Write would make, by its call, worked out
@@ -616,6 +623,159 @@ async function answerMenu($: Engine, screen: Screen, choice: number): Promise<st
   return showScreen($, answer.screen, message)
 }
 
+// How long the settings window may stay open, and how long its script gets
+// to say the window is up before the command answers anyway.
+const FORM_MINUTES = 30
+const FORM_OPEN_WAIT_MS = 15_000
+// How long after a voice sample the voice settings in use are put back.
+const PREVIEW_RESTORE_MS = 8000
+
+// Plays what the settings window asks to hear. A voice sample is spoken
+// with the values on the page, which are not saved, so the settings in use
+// are sent to the speech server again a little later.
+async function playPreview($: Engine, preview: Preview): Promise<void> {
+  if (preview.kind === 'sound') {
+    const file = chooseSound(await soundFiles($, preview.event), preview.pick, Math.random())
+    if (file) await playFile($, file)
+    return
+  }
+  const mine = ++voicePreviews
+  const { rate, volume } = preview
+  if (preview.kind === 'voice') {
+    if (preview.voice === null) await sendToServer($, { op: 'default-voice' })
+    await sendToServer($, { op: 'config', engine: 'windows', voice: preview.voice ?? '', rate, volume })
+    await sendToServer($, { op: 'speak', text: `This is ${preview.voice ?? 'the system default voice'}, at rate ${rate}.`, interrupt: true })
+  } else {
+    await sendToServer($, { op: 'config', edgeVoice: preview.edgeVoice, rate, volume })
+    await sendToServer($, { op: 'speak', text: `This is ${preview.edgeVoice}, at rate ${rate}.`, voice: 'edge', interrupt: true })
+  }
+  void $.clock
+    .sleep(PREVIEW_RESTORE_MS)
+    .then(() => (mine === voicePreviews ? sendVoiceConfig($) : undefined))
+    .catch(() => undefined)
+}
+
+// Saves what the settings window answered: only what differs from the
+// settings it was showing. Answers what to tell the person.
+async function saveForm($: Engine, shown: Settings, answer: unknown): Promise<string> {
+  const change = formChange(shown, answer, current)
+  const words = changeWords(current, change)
+  if (words.length > 0) {
+    await applyChange($, change)
+    if ('changes' in change) $.ui.invalidate('ui.render')
+    if (change.updates === 'off') pendingNote = ''
+  }
+  let message = savedText(words)
+  if ('edge' in change && change.edge !== 'off') {
+    await refreshEngine($)
+    message = [message, edgeProblem()].filter(part => part !== '').join(' ')
+  }
+
+  return message
+}
+
+// Opens the settings window: a web page with every setting on it, shown by
+// settings-form.ps1, which waits for OK or Cancel while Claude Code carries
+// on. Answers what to tell the person, or null where the window cannot be
+// shown, so the numbered menu is shown instead.
+async function openForm($: Engine, section: FormSection | null): Promise<string | null> {
+  if (isWindows === null) isWindows = (await $.env.get('OS')) === 'Windows_NT'
+  if (!isWindows) return null
+  if (isFormOpen) return 'The settings window is already open. Press Alt Tab to reach it. Its OK or Cancel button closes it.'
+  const temp = (await $.env.get('TEMP')) ?? (await $.env.get('TMP'))
+  if (!temp) return null
+
+  isFormOpen = true
+  let page = ''
+  let shown = current
+  try {
+    await refreshEngine($)
+    const voices = await requestVoices($)
+    const allEdge = edgeNow === 'ready' ? await Promise.race([requestEdgeVoices($), $.clock.sleep(6000).then(() => null)]) : null
+    const sounds = {} as Record<SoundEvent, SoundFile[]>
+    for (const event of SOUND_EVENTS) sounds[event] = await soundFiles($, event)
+    shown = current
+    const data: FormData = {
+      settings: shown,
+      engine: engineName(),
+      voices,
+      edgeVoices: allEdge === null ? null : sameLanguage(allEdge, shown.edgeVoice),
+      edgeNote: edgeNow === 'missing' ? 'The edge-tts program was not found, so the Edge voice cannot speak yet. Install it with: pip install edge-tts.' : '',
+      sounds,
+      section,
+    }
+    page = `${temp}\\blind-claude\\form\\settings-${Math.floor(await $.clock.now())}.html`
+    await $.fs.write(page, formHtml(data))
+  } catch (error) {
+    isFormOpen = false
+    $.ui.log(`Blind Claude could not make the settings window: ${String(error)}`, { to: 'debug' })
+    return null
+  }
+
+  let settleOpened: (how: 'app' | 'browser' | 'failed') => void = () => undefined
+  const opened = new Promise<'app' | 'browser' | 'failed'>(resolve => {
+    settleOpened = resolve
+  })
+  const script = `${$.plugin.root}\\scripts\\settings-form.ps1`
+  const argv = ['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-Page', page, '-Minutes', String(FORM_MINUTES), ...(section ? ['-Section', section] : [])]
+
+  void (async () => {
+    const say = async (message: string) => {
+      $.ui.log(message)
+      if (current.level !== 'none') await speak($, message, { interrupt: true, isRaw: true })
+    }
+    let pending = ''
+    let isAnswered = false
+    try {
+      const child = $.process.spawn({ argv })
+      for await (const chunk of child) {
+        if (chunk.stream !== 'stdout') continue
+        pending += chunk.text
+        let end = pending.indexOf('\n')
+        while (end >= 0) {
+          const line = parseFormLine(pending.slice(0, end).trim())
+          pending = pending.slice(end + 1)
+          end = pending.indexOf('\n')
+          if (line === null) continue
+          if (line.kind === 'open') {
+            settleOpened(line.isApp ? 'app' : 'browser')
+          } else if (line.kind === 'preview') {
+            await playPreview($, line.preview)
+          } else if (line.kind === 'error') {
+            isAnswered = true
+            settleOpened('failed')
+            $.ui.log(`Blind Claude could not show the settings window: ${line.text}`)
+          } else {
+            isAnswered = true
+            if (line.kind === 'answer') await say(await saveForm($, shown, line.settings))
+            else if (line.kind === 'cancel') await say(savedText([]))
+            else await say(`The settings window was open for ${FORM_MINUTES} minutes, so it was closed. Nothing was changed.`)
+          }
+        }
+      }
+    } catch (error) {
+      $.ui.log(`Blind Claude settings window failed: ${String(error)}`, { to: 'debug' })
+    }
+    settleOpened('failed')
+    isFormOpen = false
+    if (!isAnswered) $.ui.log('The Blind Claude settings window closed without an answer. Nothing was changed.', { to: 'debug' })
+    // A voice sample may have left its own voice, rate or volume behind.
+    if (voicePreviews > 0) await sendVoiceConfig($).catch(() => undefined)
+  })()
+
+  const how = await Promise.race([opened, $.clock.sleep(FORM_OPEN_WAIT_MS).then(() => 'slow' as const)])
+  if (how === 'failed') return null
+  const where = how === 'browser' ? 'The settings opened as a tab in your web browser, as Microsoft Edge was not found. Close the tab yourself once you have pressed OK or Cancel.' : how === 'slow' ? 'The settings window is opening.' : 'The settings window is open.'
+
+  return `${where} If you do not hear it, press Alt Tab to reach it. Nothing is saved until you press OK. Type /blind menu for the numbered menu instead.`
+}
+
+// The settings window at `section`, or the menu `screen` where the window
+// cannot be shown.
+async function openSettings($: Engine, section: FormSection | null, screen: Screen): Promise<string> {
+  return (await openForm($, section)) ?? (await showScreen($, screen))
+}
+
 // Runs open-changes.ps1. Answers the editor's name and the path opened,
 // or the error in words.
 async function openInEditor($: Engine, path: string, options: { editor: string; line?: number; isReport?: boolean }): Promise<{ editor: string; path: string } | { error: string }> {
@@ -905,7 +1065,7 @@ export const register: Register = on => {
       { name: 'volume', description: 'Blind Claude: set the speech volume', argumentHint: '[0 to 100]' },
       { name: 'clean', description: 'Blind Claude: turn symbol cleaning on, off, or words', argumentHint: '[on|off|words]' },
       { name: 'sounds', description: 'Blind Claude: list, play, pick, add and remove sound cues', argumentHint: '[help|status|on|off|list|play|pick|add|remove|folder]' },
-      { name: 'blind', description: 'Blind Claude: open the settings menu, show status or help, reset, or restart speech', argumentHint: '[help|status|reset|restart|prompts on|prompts off]', aliases: ['blindclaude', 'blind-claude'] },
+      { name: 'blind', description: 'Blind Claude: open the settings window, show status or help, reset, or restart speech', argumentHint: '[menu|help|status|reset|restart|prompts on|prompts off]', aliases: ['blindclaude', 'blind-claude'] },
       { name: 'changes', description: 'Blind Claude: read what Claude changed, in Notepad++ or Notepad', argumentHint: '[help|session|<number>|open <number>|git|preview|auto|before|editor|view|context|rows]' },
       { name: 'copyreply', description: "Blind Claude: copy Claude's last reply to the clipboard", argumentHint: '[raw]' },
       { name: 'progress', description: 'Blind Claude: ask Claude how things are going right now, and hear the answer' },
@@ -1410,7 +1570,7 @@ async function progressCommand($: Engine): Promise<CommandAnswer> {
 // /speak edge: what the Edge voice speaks, and which voice it is.
 async function edgeCommand($: Engine, args: string): Promise<CommandAnswer> {
   const [choice, rest] = word(args)
-  if (choice === '') return { text: await showScreen($, { kind: 'edge' }) }
+  if (choice === '') return { text: await openSettings($, 'edge', { kind: 'edge' }) }
   if (EDGE_MODES.includes(choice as EdgeMode)) {
     await saveSettings($, { edge: choice as EdgeMode })
     await refreshEngine($)
@@ -1423,7 +1583,7 @@ async function edgeCommand($: Engine, args: string): Promise<CommandAnswer> {
 
   const voices = await requestEdgeVoices($)
   if (voices === null || voices.length === 0) return { text: EDGE_VOICES_MISSING }
-  if (rest === '') return { text: await showScreen($, { kind: 'edge-voice' }) }
+  if (rest === '') return { text: await openSettings($, 'edge', { kind: 'edge-voice' }) }
   const matches = findVoice(voices, rest)
   if (matches.length === 0) return { text: `No Edge voice matches "${rest}". Type /speak edge voice to list the ones in your language.` }
   if (matches.length > 1) {
@@ -1442,7 +1602,7 @@ async function edgeCommand($: Engine, args: string): Promise<CommandAnswer> {
 // /speak updates: what is spoken about the work while Claude does it.
 async function updatesCommand($: Engine, args: string): Promise<CommandAnswer> {
   const [choice] = word(args)
-  if (choice === '') return { text: await showScreen($, { kind: 'updates' }) }
+  if (choice === '') return { text: await openSettings($, 'updates', { kind: 'updates' }) }
   if (!UPDATE_MODES.includes(choice as UpdateMode)) return { text: 'Use /speak updates off, summaries or notes.' }
   await saveSettings($, { updates: choice as UpdateMode })
   if (choice === 'off') pendingNote = ''
@@ -1458,7 +1618,7 @@ async function updatesCommand($: Engine, args: string): Promise<CommandAnswer> {
 async function speakCommand($: Engine, e: CommandRunInput): Promise<CommandAnswer> {
   await loadSettings($)
   const [choice, rest] = word(e.args)
-  if (choice === '') return { text: await showScreen($, { kind: 'level' }) }
+  if (choice === '') return { text: await openSettings($, 'speech', { kind: 'level' }) }
   if (choice === 'edge') return edgeCommand($, rest)
   if (choice === 'updates') return updatesCommand($, rest)
   if (choice === 'stop') {
@@ -1496,12 +1656,12 @@ async function voicesCommand($: Engine, e: CommandRunInput): Promise<CommandAnsw
     await speak($, 'Using the default voice.', { interrupt: true, isRaw: true })
     return { text: 'Using the system default voice.' }
   }
+  if (first === '') return { text: await openSettings($, 'speech', { kind: 'voice' }) }
 
   const voices = await requestVoices($)
   if (voices === null) {
     return { text: 'The voice list is only available on Windows while the speech server is running. Try again in a moment.' }
   }
-  if (first === '') return { text: await showScreen($, { kind: 'voice' }) }
 
   const isTest = first === 'test'
   const query = isTest ? rest : e.args.trim()
@@ -1527,7 +1687,7 @@ async function voicesCommand($: Engine, e: CommandRunInput): Promise<CommandAnsw
 async function rateCommand($: Engine, e: CommandRunInput): Promise<CommandAnswer> {
   await loadSettings($)
   const [choice] = word(e.args)
-  if (choice === '') return { text: await showScreen($, { kind: 'rate' }) }
+  if (choice === '') return { text: await openSettings($, 'speech', { kind: 'rate' }) }
   let rate = current.rate
   if (choice === 'faster') rate += 1
   else if (choice === 'slower') rate -= 1
@@ -1543,7 +1703,7 @@ async function rateCommand($: Engine, e: CommandRunInput): Promise<CommandAnswer
 async function volumeCommand($: Engine, e: CommandRunInput): Promise<CommandAnswer> {
   await loadSettings($)
   const [choice] = word(e.args)
-  if (choice === '') return { text: await showScreen($, { kind: 'volume' }) }
+  if (choice === '') return { text: await openSettings($, 'speech', { kind: 'volume' }) }
   if (!/^\d+$/.test(choice)) return { text: 'Use a number from 0 to 100.' }
   await saveSettings($, { volume: clamp(Number(choice), 0, 100) })
   await sendVoiceConfig($)
@@ -1555,7 +1715,7 @@ async function volumeCommand($: Engine, e: CommandRunInput): Promise<CommandAnsw
 async function cleanCommand($: Engine, e: CommandRunInput): Promise<CommandAnswer> {
   await loadSettings($)
   const [choice] = word(e.args)
-  if (choice === '') return { text: await showScreen($, { kind: 'clean' }) }
+  if (choice === '') return { text: await openSettings($, 'clean', { kind: 'clean' }) }
   if (!CLEAN_MODES.includes(choice as CleanMode)) return { text: 'Use on, off or words.' }
   await saveSettings($, { clean: choice as CleanMode })
   $.ui.invalidate('ui.render')
@@ -1575,7 +1735,7 @@ async function soundsCommand($: Engine, e: CommandRunInput): Promise<CommandAnsw
   }
   const ambiguous = (files: readonly SoundFile[]) => `More than one sound matches: ${files.map(f => f.name).join(', ')}. Be more specific.`
 
-  if (action === '') return { text: await showScreen($, { kind: 'sounds' }) }
+  if (action === '') return { text: await openSettings($, 'sounds', { kind: 'sounds' }) }
   if (action === 'status') {
     const counts = { done: 0, start: 0, attention: 0, error: 0, agentstart: 0, agentdone: 0 }
     for (const event of SOUND_EVENTS) counts[event] = (await soundFiles($, event)).length
@@ -1675,7 +1835,7 @@ async function changesCommand($: Engine, e: CommandRunInput): Promise<CommandAns
   }
 
   if (first === 'help') return { text: CHANGES_HELP }
-  if (first === 'settings') return { text: await showScreen($, { kind: 'changes' }) }
+  if (first === 'settings') return { text: await openSettings($, 'changes', { kind: 'changes' }) }
   if (first === 'auto') return onOff('isAuto', 'Opening the report after each turn that changes files')
   if (first === 'before' || (first === 'preview' && second !== '')) return onOff('isPreview', 'Opening the change before you approve an edit')
   if (first === 'editor') {
@@ -1749,7 +1909,7 @@ async function blindCommand($: Engine, e: CommandRunInput): Promise<CommandAnswe
   }
   if (choice === 'prompts') {
     const [state] = word(e.args.trim().slice('prompts'.length))
-    if (state === '') return { text: await showScreen($, { kind: 'prompts' }) }
+    if (state === '') return { text: await openSettings($, 'prompts', { kind: 'prompts' }) }
     if (state !== 'on' && state !== 'off') return { text: 'Use /blind prompts on or /blind prompts off.' }
     await saveSettings($, { prompts: state === 'on' })
     return { text: state === 'on' ? "Permission prompts and Claude's questions now use Blind Claude's dialog." : "Permission prompts and Claude's questions now use Claude Code's own." }
@@ -1775,6 +1935,7 @@ async function blindCommand($: Engine, e: CommandRunInput): Promise<CommandAnswe
     await speak($, summary, { interrupt: true, isRaw: true })
     return { text: summary }
   }
+  if (choice === 'menu') return { text: await showScreen($, { kind: 'main' }) }
 
-  return { text: await showScreen($, { kind: 'main' }) }
+  return { text: await openSettings($, null, { kind: 'main' }) }
 }

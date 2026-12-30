@@ -2,9 +2,28 @@
 
 Every Blind Claude slash command and setting in one place. All settings are saved between sessions.
 
+## The settings window
+
+Type `/blind` to open the settings window. It is a web page with every setting on it at once, each already showing the value in use. It opens in a plain window of its own, with no tabs or address bar, and Claude Code carries on working behind it.
+
+1. Nothing is saved while you move around the page. The OK button, or Enter in a field, saves everything in one go. Cancel, or Escape, closes the window and changes nothing. Closing the window any other way also changes nothing.
+2. Each group of settings has a heading, so H in your screen reader's browse mode jumps between them: Speech, Edge voice, Task updates, Symbol cleaning, Sounds, Change reports, and Permission prompts and questions. Each sound event has a smaller heading under Sounds.
+3. Choices that need explaining are radio buttons, with the explanation in each label. Voices, sounds and the editor are combo boxes. Rate, volume and the unchanged lines around a change are number fields. The rest are check boxes.
+4. "Test the Windows voice" and "Test the Edge voice" speak a sample with the voice, rate and volume on the page, and "Hear the done sound" and its like play the sound chosen there. Neither saves anything.
+5. "Set every field to its default" fills the page with the defaults. They are saved only if you then press OK.
+6. A number that is out of range is not saved: the page says what is wrong and moves to the field.
+7. When the window closes, the terminal says and prints what was saved, such as "Settings saved. Rate 2. Task updates summaries."
+8. Only the fields you changed are saved, so a setting changed by a slash command while the window was open is kept.
+9. `/speak`, `/voices`, `/rate`, `/volume`, `/clean`, `/sounds`, `/speak edge`, `/speak updates`, `/changes settings` and `/blind prompts`, each typed on its own, open the window at their heading.
+10. One window is open at a time. It closes by itself after 30 minutes, with nothing changed.
+
+How it works: the page cannot hand its answer back from a file, so the mod serves it from a small web server on your own computer, which nothing else on the network can reach. It listens on 127.0.0.1 only, on a port picked at random, under a one-time code without which every request is refused, and it stops with your answer. What comes back is checked the same way saved settings are, so a value that makes no sense is never saved.
+
+The window is Microsoft Edge in its app mode. Where Edge is not installed, the page opens as a tab in your default browser, which you close yourself after OK or Cancel. Off Windows, or where the window cannot be shown, `/blind` opens the numbered menu below instead.
+
 ## The settings menu
 
-Type `/blind` to open the settings menu. It is printed and spoken as a numbered list, one setting per line with its current value:
+Type `/blind menu` to open the settings as a numbered menu in the terminal. It is printed and spoken as a numbered list, one setting per line with its current value:
 
 1. Speech level.
 2. Speech engine.
@@ -37,7 +56,7 @@ Moving around:
 1. 0 goes back one level. At the main menu, 0 closes the menu.
 2. While the menu is open, a number you type is taken by the menu and never sent to Claude.
 3. Anything else you type closes the menu and goes to Claude as usual, so you can always just carry on.
-4. `/speak`, `/voices`, `/rate`, `/volume`, `/clean` and `/sounds`, each typed on its own, open their part of the menu directly. 0 from there goes to the main menu.
+4. Where the settings window cannot be shown, `/speak`, `/voices`, `/rate`, `/volume`, `/clean` and `/sounds`, each typed on its own, open their part of the menu directly. 0 from there goes to the main menu.
 
 Menus are spoken unless the speech level is none.
 
@@ -51,7 +70,7 @@ Every Blind Claude command, and `/usage` and `/context`, works while Claude is i
 
 ### Overview
 
-1. `/blind`: open the settings menu. `/blindclaude` and `/blind-claude` do the same.
+1. `/blind`: open the settings window. `/blindclaude` and `/blind-claude` do the same. `/blind menu`: the numbered menu in the terminal instead.
 2. `/blind status`: print and speak a summary of all current settings, including which speech engine is in use.
 3. `/blind help`: list every command with a one line description.
 4. `/blind reset`: put every setting back to its default.
@@ -59,16 +78,16 @@ Every Blind Claude command, and `/usage` and `/context`, works while Claude is i
 
 ### Speech
 
-1. `/speak`: open the speech level menu.
+1. `/speak`: open the settings window at Speech.
 2. `/speak all`, `/speak most`, `/speak some`, `/speak none`: set the speech level.
 3. `/speak stop`: stop speaking and clear the queue.
 4. `/speak repeat`: say the last spoken reply again.
 5. `/speak auto`: speak through NVDA while it is running, and with the Windows voice otherwise. Default.
 6. `/speak nvda`: speak only through NVDA. Nothing is spoken while NVDA is not running.
 7. `/speak windows`: speak only with the Windows voice, as before.
-8. `/speak edge`: open the Edge voice menu. `/speak edge off`, `/speak edge extras`, `/speak edge all`: what the online Edge voice speaks. Extras is task updates, the `/progress` answer and answers to queued messages.
+8. `/speak edge`: open the settings window at Edge voice. `/speak edge off`, `/speak edge extras`, `/speak edge all`: what the online Edge voice speaks. Extras is task updates, the `/progress` answer and answers to queued messages.
 9. `/speak edge voice`: list the Edge voices in the language of the one in use. `/speak edge voice` and a name or part of one, such as `/speak edge voice ryan`: choose one, in any language.
-10. `/speak updates`: open the task updates menu. `/speak updates off`, `/speak updates summaries`, `/speak updates notes`: hear what Claude is starting on while it works.
+10. `/speak updates`: open the settings window at Task updates. `/speak updates off`, `/speak updates summaries`, `/speak updates notes`: hear what Claude is starting on while it works.
 11. `/speak pause` and `/speak resume`: planned, not built yet.
 
 ### Plain built in commands
@@ -82,12 +101,12 @@ With `/clean off`, both show Claude Code's own panels again.
 
 ### Voice
 
-1. `/voices`: open the voice menu, which lists the installed voices.
+1. `/voices`: open the settings window at Speech, where the Windows voice combo box lists the installed voices.
 2. `/voices` followed by a number or name: choose a voice.
 3. `/voices test` followed by a number or name: hear a sample without choosing it.
 4. `/voices default`: use the system default voice.
-5. `/rate` on its own opens the rate menu. Followed by a number from minus 10 to 10, or `/rate faster`, or `/rate slower`: set the speed.
-6. `/volume` on its own opens the volume menu. Followed by a number from 0 to 100: set the volume.
+5. `/rate` on its own opens the settings window at Speech. Followed by a number from minus 10 to 10, or `/rate faster`, or `/rate slower`: set the speed.
+6. `/volume` on its own opens the settings window at Speech. Followed by a number from 0 to 100: set the volume.
 
 ### Changes
 
@@ -121,7 +140,7 @@ Claude Code's own `/copy` still works as before.
 
 ### Output
 
-1. `/clean`: open the symbol cleaning menu.
+1. `/clean`: open the settings window at Symbol cleaning.
 2. `/clean on`: clean symbols from the display. Default.
 3. `/clean off`: show the display unchanged.
 4. `/clean words`: clean, but replace emoji with their names.
@@ -130,7 +149,7 @@ Claude Code's own `/copy` still works as before.
 
 Sounds mark six events: done, when Claude finishes; start, when Claude starts working; attention, when Claude needs permission or has a question; error, when a turn stops with an error; agentstart, when a subagent starts working; and agentdone, when a subagent finishes.
 
-1. `/sounds`: open the sounds menu.
+1. `/sounds`: open the settings window at Sounds.
 2. `/sounds status`: an overview of every event, whether it is on, and how many sounds it has.
 3. `/sounds help`: list the sound commands.
 4. `/sounds on` or `/sounds off`: all sounds on or off. Default on.
@@ -166,5 +185,5 @@ Your own sounds are kept in your local app data folder, under BlindClaude, sound
 
 ## Where settings live
 
-1. Settings changed in the menu or by slash command are saved in Claude Code's plugin store and apply in every project.
+1. Settings changed in the settings window, the menu or by slash command are saved in Claude Code's plugin store and apply in every project.
 2. Planned: listing the main settings in Claude Code's `/config` menu as well.

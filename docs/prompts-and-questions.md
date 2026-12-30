@@ -46,7 +46,7 @@ Typing in the box answers with your own words. When Claude asks several question
 
 ## When Claude Code's own prompt is used
 
-1. When the dialog is turned off: `/blind prompts off`, or item 9 of the `/blind` menu. `/blind prompts on` turns it back on.
+1. When the dialog is turned off: `/blind prompts off`, or the last check box of the `/blind` settings window. `/blind prompts on` turns it back on.
 2. When the terminal is too narrow for Blind Claude's dialog to be placed. Claude Code's own prompt is shown instead, and the debug log says why.
 3. For approving a plan in plan mode, which Claude Code must answer itself.
 4. When Claude Code would not ask at all, for example because of your permission settings or mode. Blind Claude only takes over a question Claude Code was going to put to you.
